@@ -7,10 +7,11 @@ function formatWinRate(value) {
 }
 
 function RoleWinLine({ byRole }) {
-  if (!byRole?.length) return <span className="muted">нет партий с ролями</span>
+  const played = (byRole || []).filter((row) => row.games > 0)
+  if (!played.length) return <span className="muted">нет партий с ролями</span>
   return (
     <span className="rating-roles">
-      {byRole.map((row) => (
+      {played.map((row) => (
         <span key={row.role} className="rating-role-chip">
           {row.label} {formatWinRate(row.winRate)}
           <span className="muted"> ({row.wins}/{row.games})</span>
@@ -21,7 +22,6 @@ function RoleWinLine({ byRole }) {
 }
 
 export default function RatingScreen({ rating }) {
-  const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState({})
   const listed = rating.filter((row) => Number(row.points) !== 0)
   const top = listed.slice(0, 3)
@@ -36,18 +36,7 @@ export default function RatingScreen({ rating }) {
       <p className="eyebrow">Рейтинг</p>
       <div className="page-head">
         <h1>Топ клуба</h1>
-        <button type="button" className="btn-ghost btn-s" onClick={() => setOpen(true)}>Как считается</button>
       </div>
-      {open && (
-        <div className="panel stack explain">
-          <p>
-            Очки игрока — сумма очков из опубликованных результатов вечеров. Число игр — сколько таких партий
-            (пропуски SKIPPED не считаются). Win% — доля побед по стороне роли: мирные и шериф выигрывают с городом,
-            мафия и дон — с мафией. В таблице — win% по ролям.
-          </p>
-          <button type="button" className="btn-secondary btn-s" onClick={() => setOpen(false)}>Закрыть</button>
-        </div>
-      )}
       {listed.length === 0 ? (
         <p className="muted">пусто</p>
       ) : (

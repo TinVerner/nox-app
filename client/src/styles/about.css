@@ -58,6 +58,67 @@
 
 .about-mark__line { color: var(--muted); }
 
+.about-offer {
+  margin-top: 28px;
+  padding: 28px 32px;
+  background:
+    linear-gradient(135deg, rgba(201, 168, 76, 0.08), transparent 48%),
+    #101010;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.about-offer__eyebrow {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-family: var(--condensed);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.about-offer h2 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.about-offer__lead {
+  margin: 14px 0 0;
+  max-width: 62ch;
+  color: var(--muted);
+}
+
+.about-offer__prices {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(201, 168, 76, 0.28);
+}
+
+.about-offer__prices p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.about-offer__label {
+  color: var(--text);
+  font-family: var(--condensed);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.about-offer__value {
+  color: var(--accent);
+}
+
 .about-block { margin-top: 36px; }
 
 .about-block h2 { margin-bottom: 16px; font-size: 28px; }

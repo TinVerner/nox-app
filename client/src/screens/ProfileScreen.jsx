@@ -14,10 +14,31 @@ function phoneIsValid(value) {
   return /^\+375\d{9}$/.test(compact)
 }
 
+const ROLE_ORDER = [
+  { role: 'CIVILIAN', label: 'мирный житель' },
+  { role: 'SHERIFF', label: 'шериф' },
+  { role: 'MAFIA', label: 'мафия' },
+  { role: 'DON', label: 'дон' },
+]
+
 function formatWinRate(value) {
   if (value == null || Number.isNaN(Number(value))) return '—'
   const n = Number(value)
   return Number.isInteger(n) ? `${n}%` : `${n.toFixed(1)}%`
+}
+
+function roleRows(byRole) {
+  const map = new Map((byRole || []).map((row) => [row.role, row]))
+  return ROLE_ORDER.map((base) => {
+    const row = map.get(base.role)
+    return {
+      role: base.role,
+      label: row?.label || base.label,
+      games: row?.games ?? 0,
+      wins: row?.wins ?? 0,
+      winRate: row?.winRate ?? null,
+    }
+  })
 }
 
 export default function ProfileScreen({ me, onAccount }) {
@@ -174,12 +195,9 @@ export default function ProfileScreen({ me, onAccount }) {
         <div className="profile-stats panel stack">
           <div className="profile-card__header">
             <h2 className="profile-card__title">Игровая статистика</h2>
-            <p className="profile-card__subtitle">Опубликованные партии; пропуски не считаются</p>
           </div>
           {!stats ? (
             <p className="muted">загрузка…</p>
-          ) : stats.games === 0 ? (
-            <p className="muted">пока нет сыгранных партий в рейтинге</p>
           ) : (
             <>
               <div className="profile-stats__row">
@@ -192,22 +210,31 @@ export default function ProfileScreen({ me, onAccount }) {
               </div>
               <div className="profile-stats__row">
                 <span>Win%</span>
-                <strong className="profile-stats__accent">{formatWinRate(stats.winRate)}</strong>
+                <strong className="profile-stats__accent">
+                  {stats.games === 0 ? 'нет сыгранных партий' : formatWinRate(stats.winRate)}
+                </strong>
               </div>
-              {stats.byRole?.length ? (
-                <div className="profile-stats__roles">
-                  <p className="muted">По ролям</p>
-                  {stats.byRole.map((row) => (
-                    <div key={row.role} className="profile-stats__row">
-                      <span>{row.label}</span>
-                      <strong>
-                        {formatWinRate(row.winRate)}
-                        <span className="muted"> · {row.wins}/{row.games}</span>
-                      </strong>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
+              <div className="profile-stats__roles">
+                <p className="muted">По ролям</p>
+                {roleRows(stats.byRole).map((row) => (
+                  <div key={row.role} className="profile-stats__row">
+                    <span>{row.label}</span>
+                    <strong>
+                      {row.games === 0 ? (
+                        <>
+                          нет сыгранных партий
+                          <span className="muted"> · 0/0</span>
+                        </>
+                      ) : (
+                        <>
+                          {formatWinRate(row.winRate)}
+                          <span className="muted"> · {row.wins}/{row.games}</span>
+                        </>
+                      )}
+                    </strong>
+                  </div>
+                ))}
+              </div>
             </>
           )}
         </div>

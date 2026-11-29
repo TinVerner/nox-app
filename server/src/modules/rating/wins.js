@@ -77,5 +77,5 @@ export function roleStatsList(byRole) {
       wins: row.wins,
       winRate: winRate(row.wins, row.games),
     }
-  }).filter((row) => row.games > 0)
+  })
 }

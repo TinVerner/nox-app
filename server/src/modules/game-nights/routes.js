@@ -4,7 +4,7 @@ import { idParam, num } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
 import { rebuildRatings } from '../rating/list.js'
 import { broadcastGames } from '../../realtime/games-ws.js'
-import { lockNight, minskDate, nightCancelBlocked, nightEditBlocked, nightExtras, nightJson, parsePrice, PRICE_ERROR, promoteWaiting, PUBLIC_NIGHT, takenCounts } from './night.js'
+import { lockNight, minskDate, nightCancelBlocked, nightEditBlocked, nightExtras, nightHeld, nightJson, nightScheduleState, nightStarted, parsePrice, PRICE_ERROR, promoteWaiting, PUBLIC_NIGHT, takenCounts } from './night.js'
 
 const router = Router()
 // CANCELLED ставит только /cancel (с уведомлениями), DONE вручную запер бы будущий вечер.
@@ -41,8 +41,16 @@ router.get('/games', async (req, res) => {
     else if (!current) resultsStatus.set(row.gameNightId, 'PUBLISHED')
   }
   res.json(visible.map((night) => {
-    const json = nightJson(night, taken.get(night.id) || 0)
-    if (staff) json.resultsStatus = resultsStatus.get(night.id) || null
+    const count = taken.get(night.id) || 0
+    const json = nightJson(night, count)
+    if (staff) {
+      const results = resultsStatus.get(night.id) || null
+      const started = nightStarted(night, now)
+      json.resultsStatus = results
+      json.held = nightHeld(count, started)
+      // scheduleState — расписание/итог, не DB publish status (PUBLISHED ≠ «ещё открыт»).
+      json.scheduleState = nightScheduleState(night, { resultsStatus: results, taken: count, now })
+    }
     return json
   }))
 })
@@ -157,17 +165,28 @@ router.post('/games/:id/cancel', async (req, res) => {
     where: { gameNightId: id, status: { in: ['CONFIRMED', 'WAITING'] } },
     select: { userId: true },
   })
+  const when = night.startsAt
+    ? new Date(night.startsAt).toLocaleString('ru-RU', {
+      timeZone: 'Europe/Minsk',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    : null
+  const label = when ? `${night.title} (${when})` : night.title
+  const cancelMessage = `Вечер «${label}» отменён ведущим. Ваша запись больше не действует.`
   if (bookings.length) {
     await prisma.notification.createMany({
       data: bookings.map((booking) => ({
         userId: booking.userId,
         notificationType: 'NIGHT',
-        message: `Игра отменена: ${night.title}`,
+        message: cancelMessage,
         targetPath: '/notices',
       })),
     })
   }
-  broadcastGames(`Игра отменена: ${night.title}`)
+  broadcastGames(cancelMessage)
   const taken = await takenCounts([id])
   res.json(nightJson(updated, taken.get(id) || 0))
 })
