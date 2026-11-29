@@ -22,7 +22,8 @@ const CLASSIC_LINEUP = [
 
 const SEED_NIGHTS = [
   {
-    title: 'Классика 4 октября',
+    title: 'Октябрьский дон',
+    description: 'Первый осенний стол сезона: холодный блеф, горячие споры.',
     startsAt: new Date('2026-10-04T16:00:00+03:00'),
     endsAt: new Date('2026-10-04T20:00:00+03:00'),
     parties: [
@@ -31,7 +32,8 @@ const SEED_NIGHTS = [
     ],
   },
   {
-    title: 'Классика 18 октября',
+    title: 'Рейтинг под луной',
+    description: 'Суббота, где решается, кто держит клуб до зимы.',
     startsAt: new Date('2026-10-18T16:00:00+03:00'),
     endsAt: new Date('2026-10-18T20:00:00+03:00'),
     parties: [
@@ -41,7 +43,8 @@ const SEED_NIGHTS = [
     ],
   },
   {
-    title: 'Классика 8 ноября',
+    title: 'Ноябрьский фол',
+    description: 'Классика середины осени — шерифы не дремлют.',
     startsAt: new Date('2026-11-08T17:00:00+03:00'),
     endsAt: new Date('2026-11-08T21:00:00+03:00'),
     parties: [
@@ -84,8 +87,10 @@ async function clearFakeParties() {
     cleared.push({ title, parties: ids.length, nightDeleted: true })
   }
 
-  // Субботняя мафия: invented 2-player DONE party without proper sides
-  const saturday = await prisma.gameNight.findFirst({ where: { title: 'Субботняя мафия' } })
+  // Суббота без масок (ex Субботняя мафия): invented 2-player DONE party without proper sides
+  const saturday = await prisma.gameNight.findFirst({
+    where: { title: { in: ['Суббота без масок', 'Субботняя мафия'] } },
+  })
   if (saturday) {
     const fake = await prisma.party.findMany({
       where: {
@@ -200,7 +205,7 @@ async function main() {
         data: {
           hostId: host.id,
           title: def.title,
-          description: 'Опубликованный вечер для рейтинга (seed).',
+          description: def.description,
           format: 'CLASSIC',
           capacity: 12,
           status: 'DONE',
@@ -217,7 +222,7 @@ async function main() {
           format: 'CLASSIC',
           startsAt: def.startsAt,
           endsAt: def.endsAt,
-          description: night.description || 'Опубликованный вечер для рейтинга (seed).',
+          description: def.description || night.description,
         },
       })
       night = await prisma.gameNight.findUnique({ where: { id: night.id } })
@@ -234,8 +239,10 @@ async function main() {
     })
   }
 
-  // Optional: give Субботняя мафия one real published party if still empty
-  const saturday = await prisma.gameNight.findFirst({ where: { title: 'Субботняя мафия' } })
+  // Optional: give Суббота без масок one real published party if still empty
+  const saturday = await prisma.gameNight.findFirst({
+    where: { title: { in: ['Суббота без масок', 'Субботняя мафия'] } },
+  })
   if (saturday) {
     const partyCount = await prisma.party.count({ where: { gameNightId: saturday.id } })
     if (partyCount === 0) {
