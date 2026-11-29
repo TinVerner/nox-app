@@ -29,8 +29,8 @@ function round2(value) {
 
 function personKey(player) {
   if (player?.userId) return `user:${player.userId}`
-  if (player?.guestId) return `guest:${player.guestId}`
   if (player?.id) return `row:${player.id}`
+  if (player?.label) return `name:${String(player.label).trim().toLocaleLowerCase('ru')}`
   return ''
 }
 
@@ -38,7 +38,6 @@ function freshPlayer(person) {
   return {
     id: null,
     userId: person.userId || null,
-    guestId: person.guestId || null,
     kind: person.kind,
     label: person.label,
     attendance: 'PRESENT',
@@ -61,7 +60,6 @@ function tableRows(roster) {
     rows.push({
       key,
       userId: person.userId,
-      guestId: null,
       kind: 'PLAYER',
       label: person.label,
     })
@@ -91,7 +89,7 @@ function applySheet(data, setSheet, setParties) {
   const canEdit = data.started === true && data.held === true
   setParties(canEdit ? (data.parties || []).map((party) => ({
     ...party,
-    players: (party.players || []).filter((player) => player.userId && booked.has(player.userId) && player.kind !== 'GUEST'),
+    players: (party.players || []).filter((player) => player.userId && booked.has(player.userId)),
   })) : [])
 }
 
@@ -104,24 +102,47 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
   const [editing, setEditing] = useState(false)
   const [partiesOpen, setPartiesOpen] = useState(false)
 
+  const [loading, setLoading] = useState(false)
+
   useEffect(() => {
-    if (!gameId) return undefined
+    if (!gameId) {
+      setSheet(null)
+      setParties([])
+      setLoading(false)
+      return undefined
+    }
     let cancelled = false
     setEditing(false)
     setPartiesOpen(false)
     setError('')
     setNote('')
+    setSheet(null)
+    setParties([])
+    setLoading(true)
     apiFetch('/api/games/' + gameId + '/results')
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}))
+        if (cancelled) return
+        if (!response.ok) {
+          setError(data.error || 'не вышло загрузить результаты')
+          setSheet(null)
+          setParties([])
+          return
+        }
         applySheet(data, setSheet, setParties)
-        const held = data.started === true && data.held === true
-        const published = held && data.persisted && partiesPublished(data.parties)
+        const nightHeld = data.started === true && data.held === true
+        const published = nightHeld && data.persisted && partiesPublished(data.parties)
         setEditing(!published)
       })
       .catch(() => {
-        if (!cancelled) setError('не вышло')
+        if (!cancelled) {
+          setError('не вышло загрузить результаты')
+          setSheet(null)
+          setParties([])
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true
@@ -232,7 +253,6 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
             players: party.players.map((player) => ({
               id: player.id,
               userId: player.userId,
-              guestId: player.guestId,
               attendance: player.attendance,
               role: player.role,
               extraPoints: player.extraPoints,
@@ -272,19 +292,37 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
         </div>
         <button type="button" className="btn-ghost" onClick={onBack}>К вечерам</button>
       </div>
-      {!gameId ? <p className="muted">Выберите вечер</p> : null}
-      {gameId && notStarted ? (
+      {!gameId ? (
+        <div className="panel stack">
+          <h2>Вечер не выбран</h2>
+          <p>Откройте результаты с карточки вечера в расписании.</p>
+        </div>
+      ) : null}
+      {gameId && loading ? <p className="muted">Загрузка результатов…</p> : null}
+      {gameId && !loading && error && !sheet ? (
+        <div className="panel stack">
+          <h2>Не удалось загрузить</h2>
+          <p className="error">{error}</p>
+        </div>
+      ) : null}
+      {gameId && !loading && notStarted ? (
         <div className="panel stack">
           <h2>Вечер ещё не начался</h2>
           <p>Запись ещё открыта. Результаты можно заполнять после начала вечера.</p>
           <p>Подтверждено пока: {confirmedCount} из {MIN_PLAYERS}</p>
         </div>
       ) : null}
-      {gameId && failed ? (
+      {gameId && !loading && failed ? (
         <div className="panel stack">
           <h2>Вечер не состоялся</h2>
-          <p>Игры не проводились: на вечер записалось меньше 8 игроков. Гости не считаются.</p>
+          <p>Игры не проводились: подтверждено меньше {MIN_PLAYERS} игроков.</p>
           <p>Подтверждено: {confirmedCount} из {MIN_PLAYERS}</p>
+        </div>
+      ) : null}
+      {gameId && !loading && held && editing && rows.length === 0 ? (
+        <div className="panel stack">
+          <h2>Нет игроков для таблицы</h2>
+          <p>На вечере нет подтверждённых игроков — заполнять результаты нечего.</p>
         </div>
       ) : null}
       {viewOnly ? (
@@ -387,7 +425,6 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
               <tr key={row.key}>
                 <th scope="row" className="result-nick">
                   {row.label}
-                  {row.kind === 'GUEST' ? <span className="muted"> · гость</span> : null}
                 </th>
                 {parties.map((party, partyIndex) => {
                   const player = party.players.find((item) => personKey(item) === row.key)
@@ -431,7 +468,7 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
                           <p className="muted">база {show(score.base)} · итог {show(score.total)}</p>
                           <button type="button" className="btn-ghost btn-s" onClick={() => removeFromParty(partyIndex, row.key)}>Убрать</button>
                         </div>
-                      ) : row.userId || row.guestId ? (
+                      ) : row.userId ? (
                         <button type="button" className="btn-ghost btn-s" onClick={() => addToParty(partyIndex, row)}>В партию</button>
                       ) : (
                         <p className="muted">—</p>

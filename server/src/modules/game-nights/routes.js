@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { prisma } from '../../shared/prisma.js'
 import { idParam } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
+import { rebuildRatings } from '../rating/list.js'
 import { lockNight, minskDate, nightCancelBlocked, nightEditBlocked, nightExtras, nightJson, promoteWaiting, PUBLIC_NIGHT, takenCounts } from './night.js'
 
 const router = Router()
@@ -178,11 +179,11 @@ router.delete('/games/:id', async (req, res) => {
     const bookings = await tx.booking.findMany({ where: { gameNightId: id }, select: { id: true } })
     const bookingIds = bookings.map((booking) => booking.id)
     if (bookingIds.length) {
-      await tx.bookingGuest.deleteMany({ where: { bookingId: { in: bookingIds } } })
       await tx.booking.deleteMany({ where: { id: { in: bookingIds } } })
     }
     await tx.gameNight.delete({ where: { id } })
   })
+  await rebuildRatings()
   res.json({ ok: true, id })
 })
 

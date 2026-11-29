@@ -39,8 +39,8 @@ export function lineScore(attendance, base, extra) {
 
 export function personKey(player) {
   if (player.userId) return `user:${player.userId}`
-  if (player.guestId || player.bookingGuestId) return `guest:${player.guestId || player.bookingGuestId}`
   if (player.id) return `row:${player.id}`
+  if (player.label || player.playerName) return `name:${String(player.label || player.playerName).trim().toLocaleLowerCase('ru')}`
   return ''
 }
 
@@ -51,7 +51,8 @@ export function nightSums(parties) {
       const key = personKey(player)
       if (!key) continue
       const score = lineScore(player.attendance || player.attendanceStatus, player.basePoints, player.extraPoints)
-      const current = sums.get(key) || { key, label: player.label || player.playerName, kind: player.kind || (player.guestId || player.bookingGuestId ? 'GUEST' : 'PLAYER'), total: 0 }
+      const kind = player.kind || (player.userId ? 'PLAYER' : 'NAME')
+      const current = sums.get(key) || { key, label: player.label || player.playerName, kind, total: 0 }
       current.total = round2(current.total + score.total)
       sums.set(key, current)
     }

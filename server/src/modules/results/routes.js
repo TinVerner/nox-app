@@ -3,6 +3,7 @@ import { prisma } from '../../shared/prisma.js'
 import { idParam, num } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
 import { alignClassicRules, findActivePointRule } from '../point-rules/rules.js'
+import { rebuildRatings } from '../rating/list.js'
 import { MIN_CONFIRMED, ROLE_CODES, SIDE_CODES, lineScore, nightSums, parseExtra, round2 } from './calc.js'
 
 function canReadPlayed(user) {
@@ -18,7 +19,6 @@ async function loadPublishedParties(nightId) {
         orderBy: { id: 'asc' },
         include: {
           user: { select: { id: true, displayName: true } },
-          guest: true,
         },
       },
     },
@@ -41,13 +41,11 @@ const router = Router()
 const PUBLISHED = new Set(['PUBLISHED', 'DONE'])
 
 function playerKind(player) {
-  if (player.bookingGuestId) return 'GUEST'
   if (player.userId) return 'PLAYER'
-  return 'LEGACY'
+  return 'NAME'
 }
 
 function playerLabel(player) {
-  if (player.guest) return player.guest.displayName
   if (player.user) return player.user.displayName
   return player.playerName
 }
@@ -58,7 +56,6 @@ function sheetPlayer(player) {
   return {
     id: player.id,
     userId: player.userId,
-    guestId: player.bookingGuestId,
     kind: playerKind(player),
     label: playerLabel(player),
     attendance,
@@ -99,12 +96,13 @@ async function confirmedRoster(nightId) {
 }
 
 function isProtectedPlayer(row, confirmedIds) {
-  if (row.bookingGuestId || !row.userId) return true
+  // Nameless seats (playerName only) stay protected; booked accounts can be edited.
+  if (!row.userId) return true
   return !confirmedIds.has(row.userId)
 }
 
 function partyIsEditable(party, confirmedIds) {
-  return party.players.every((row) => row.userId && !row.bookingGuestId && confirmedIds.has(row.userId))
+  return party.players.every((row) => row.userId && confirmedIds.has(row.userId))
 }
 
 function blankFromRoster(roster) {
@@ -116,7 +114,6 @@ function blankFromRoster(roster) {
     players: roster.map((person) => ({
       id: null,
       userId: person.userId || null,
-      guestId: person.guestId || null,
       kind: person.kind,
       label: person.label,
       attendance: 'PRESENT',
@@ -182,7 +179,6 @@ async function readSheet(night) {
         orderBy: { id: 'asc' },
         include: {
           user: { select: { id: true, displayName: true } },
-          guest: true,
         },
       },
     },
@@ -242,11 +238,9 @@ async function prepare(night, body, publish) {
     for (const raw of party.players || []) {
       const attendance = raw.attendance === 'SKIPPED' ? 'SKIPPED' : 'PRESENT'
       const userId = raw.userId ? Number(raw.userId) : null
-      const guestId = raw.guestId ? Number(raw.guestId) : null
       const rowId = raw.id ? Number(raw.id) : null
       const found = rowId ? existingById.get(rowId) : null
       const stored = found && found.userId === userId ? found : null
-      if (guestId) return { error: 'запись только для аккаунта', status: 400 }
       if (!userId || !userMap.has(userId)) return { error: 'игрок не записан на этот вечер', status: 400 }
       const key = `user:${userId}`
       if (seen.has(key)) return { error: 'игрок уже есть в этой партии', status: 400 }
@@ -268,7 +262,6 @@ async function prepare(night, body, publish) {
       players.push({
         id: stored?.id || null,
         userId,
-        guestId: null,
         label,
         attendance,
         role: scored.extra === 0 && attendance === 'SKIPPED' ? '' : role,
@@ -334,13 +327,11 @@ async function writeSheet(night, prepared, userId, publish, confirmedIds) {
       for (const player of party.players) {
         const data = {
           userId: player.userId,
-          bookingGuestId: null,
           playerName: player.label || 'игрок',
           playerRole: player.role,
           gameResult: party.winningSide || '',
           basePoints: player.basePoints,
           extraPoints: player.extraPoints,
-          penaltyPoints: 0,
           attendanceStatus: player.attendance,
           note: player.note || null,
         }
@@ -446,6 +437,7 @@ router.post('/games/:id/results', async (req, res) => {
     if (error.status) return res.status(error.status).json({ error: error.message })
     throw error
   }
+  if (publish) await rebuildRatings()
   res.json(await readSheet(night))
 })
 
@@ -487,6 +479,7 @@ router.delete('/games/:id/parties/:partyId', async (req, res) => {
       number += 1
     }
   })
+  await rebuildRatings()
   res.json(await readSheet(night))
 })
 

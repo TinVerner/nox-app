@@ -15,7 +15,6 @@ model User {
   phone        String?  @db.VarChar(30)
   role         String   @default("PLAYER") @db.VarChar(20)
   status       String   @default("ACTIVE") @db.VarChar(20)
-  avatarPath   String?  @map("avatar_path")
   bonusBalance Decimal  @default(0) @map("bonus_balance") @db.Decimal(10, 2)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -25,6 +24,7 @@ model User {
   bookings          Booking[]
   createdParties    Party[]        @relation("PartyCreator")
   partyPlayers      PartyPlayer[]
+  rating            Rating?
   newsPosts         NewsPost[]
   comments          Comment[]
   reactions         Reaction[]
@@ -73,7 +73,6 @@ model Booking {
   gameNightId          Int       @map("game_night_id")
   userId               Int       @map("user_id")
   status               String    @default("CONFIRMED") @db.VarChar(20)
-  hostNotifiedAt       DateTime? @map("host_notified_at")
   cancellationReason   String?   @map("cancellation_reason")
   cancelledAt          DateTime? @map("cancelled_at")
   overCapacityOverride Boolean   @default(false) @map("over_capacity_override")
@@ -81,24 +80,11 @@ model Booking {
   updatedAt            DateTime  @updatedAt @map("updated_at")
   night                GameNight @relation(fields: [gameNightId], references: [id])
   user                 User      @relation(fields: [userId], references: [id])
-  guests               BookingGuest[]
 
   @@unique([gameNightId, userId])
   @@index([gameNightId, status])
   @@index([userId, status])
   @@map("bookings")
-}
-
-model BookingGuest {
-  id          Int      @id @default(autoincrement())
-  bookingId   Int      @map("booking_id")
-  displayName String   @map("display_name") @db.VarChar(100)
-  createdAt   DateTime @default(now()) @map("created_at")
-  booking       Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  partyPlayers  PartyPlayer[]
-
-  @@index([bookingId])
-  @@map("booking_guests")
 }
 
 model Party {
@@ -135,24 +121,32 @@ model PartyPlayer {
   id               Int      @id @default(autoincrement())
   partyId          Int      @map("party_id")
   userId           Int?     @map("user_id")
-  bookingGuestId   Int?     @map("booking_guest_id")
   playerName       String   @map("player_name") @db.VarChar(100)
   playerRole       String   @map("player_role") @db.VarChar(50)
   gameResult       String   @map("game_result") @db.VarChar(30)
   basePoints       Decimal  @default(0) @map("base_points") @db.Decimal(8, 2)
   extraPoints      Decimal  @default(0) @map("extra_points") @db.Decimal(8, 2)
-  penaltyPoints    Decimal  @default(0) @map("penalty_points") @db.Decimal(8, 2)
   attendanceStatus String   @default("PRESENT") @map("attendance_status") @db.VarChar(20)
   note             String?
   createdAt        DateTime @default(now()) @map("created_at")
   party            Party         @relation(fields: [partyId], references: [id], onDelete: Cascade)
   user             User?         @relation(fields: [userId], references: [id])
-  guest            BookingGuest? @relation(fields: [bookingGuestId], references: [id], onDelete: SetNull)
 
   @@index([partyId])
   @@index([userId])
-  @@index([bookingGuestId])
   @@map("party_players")
+}
+
+model Rating {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique @map("user_id")
+  points    Decimal  @default(0) @db.Decimal(10, 2)
+  games     Int      @default(0)
+  wins      Int      @default(0)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ratings")
 }
 
 model NewsPost {

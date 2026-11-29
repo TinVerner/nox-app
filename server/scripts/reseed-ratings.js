@@ -78,7 +78,6 @@ async function clearFakeParties() {
     const bookings = await prisma.booking.findMany({ where: { gameNightId: night.id }, select: { id: true } })
     const bookingIds = bookings.map((row) => row.id)
     if (bookingIds.length) {
-      await prisma.bookingGuest.deleteMany({ where: { bookingId: { in: bookingIds } } })
       await prisma.booking.deleteMany({ where: { id: { in: bookingIds } } })
     }
     await prisma.gameNight.delete({ where: { id: night.id } })
