@@ -27,6 +27,8 @@ export default function ExcelScreen() {
       link.click()
       link.remove()
       URL.revokeObjectURL(url)
+    } catch {
+      setError('сервер недоступен — не вышло выгрузить')
     } finally {
       setBusy(false)
     }
@@ -49,6 +51,8 @@ export default function ExcelScreen() {
         return
       }
       setResult(data)
+    } catch {
+      setError('сервер недоступен — не вышло загрузить')
     } finally {
       setBusy(false)
     }

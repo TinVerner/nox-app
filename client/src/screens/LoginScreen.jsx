@@ -17,8 +17,8 @@ export default function LoginScreen({ email, password, error, busy, setEmail, se
         <form className="stack" onSubmit={onSubmit}>
           <p className="eyebrow">Возвращение в клуб</p>
           <h1>Вход в аккаунт</h1>
-          <input placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input placeholder="пароль" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input type="email" autoComplete="username" aria-label="Email" placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input placeholder="пароль" type="password" autoComplete="current-password" aria-label="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} />
           <button type="submit" disabled={busy}>{busy ? 'Вход…' : 'Войти'}</button>
           {error && <p className="error">{error}</p>}
         </form>

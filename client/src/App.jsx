@@ -40,6 +40,8 @@ function shellFor(user) {
   return 'player'
 }
 
+const SERVER_DOWN = 'Сервер недоступен, попробуйте позже'
+
 function passwordMeetsRules(password) {
   return (
     password.length >= 8 &&
@@ -172,13 +174,16 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       })
-      const data = await res.json()
+      // Если API лежит, nginx отдаёт HTML-страницу 502 — json() упадёт, а ошибку надо показать.
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error || 'ошибка')
+        setError(data.error || SERVER_DOWN)
         return
       }
       setMe(data)
       go(data.role === 'ADMIN' ? 'users' : 'games')
+    } catch {
+      setError(SERVER_DOWN)
     } finally {
       authLock.current = false
       setAuthBusy(false)
@@ -209,12 +214,15 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, nick }),
       })
-      const data = await res.json()
+      // Если API лежит, nginx отдаёт HTML-страницу 502 — json() упадёт, а ошибку надо показать.
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error || 'ошибка')
+        setError(data.error || SERVER_DOWN)
         return
       }
       go('login')
+    } catch {
+      setError(SERVER_DOWN)
     } finally {
       authLock.current = false
       setAuthBusy(false)
