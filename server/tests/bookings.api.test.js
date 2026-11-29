@@ -379,4 +379,22 @@ describe('Bookings API — запись на игровые вечера (§4.2)
     const raceNotes = notes.filter((n) => /Гонщик\d/.test(n.message))
     expect(raceNotes.length).toBe(expectedNotes)
   })
+
+  it('19. игрок, снятый ведущим, не может записаться снова', async () => {
+    const night = await createPublishedNight(prisma, { hostId: host.user.id, capacity: 4, title: 'Снятие' })
+    const player = await createPlayerSession(app, prisma, { nick: 'Снятый' })
+    const booked = await book(app, night.id, player.cookie)
+    expect(booked.status).toBe(201)
+
+    const removed = await request(app)
+      .delete(`/api/games/${night.id}/bookings/${booked.body.id}`)
+      .set('Cookie', host.cookie)
+      .send({ reason: 'нарушение правил' })
+    expect(removed.status).toBe(200)
+
+    const again = await book(app, night.id, player.cookie)
+    expect(again.status).toBe(403)
+    const row = await prisma.booking.findUnique({ where: { id: booked.body.id } })
+    expect(row.status).toBe('CANCELLED')
+  })
 })

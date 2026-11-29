@@ -20,6 +20,8 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@nox-db:5432/${POSTGRES_DB}
       SESSION_SECRET: ${SESSION_SECRET}
+      # Без него Express отдаёт в браузер стек ошибки с путями файлов.
+      NODE_ENV: production
     depends_on:
       - nox-db
 

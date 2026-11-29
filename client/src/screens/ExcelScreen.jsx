@@ -59,7 +59,7 @@ export default function ExcelScreen() {
       <p className="eyebrow">Управление клубом</p>
       <h1>Excel</h1>
       <p className="lede">
-        Выгрузка и загрузка пользователей, игровых вечеров, записей и глобального рейтинга. Импорт обновляет и добавляет строки, существующие данные не стирает.
+        Выгрузка пользователей, игровых вечеров, записей и рейтинга; загрузка — пользователей, вечеров и записей. Рейтинг всегда пересчитывается из опубликованных партий. Импорт обновляет и добавляет строки, существующие данные не стирает.
       </p>
       <div className="panel stack">
         <button type="button" className="btn-primary" disabled={busy} onClick={downloadExport}>
@@ -94,9 +94,6 @@ export default function ExcelScreen() {
             </p>
             <p className="muted">
               Записи: +{result.bookings?.created || 0} / ≈{result.bookings?.updated || 0} / −{result.bookings?.skipped || 0}
-            </p>
-            <p className="muted">
-              Рейтинг: +{result.rating?.created || 0} / ≈{result.rating?.updated || 0} / −{result.rating?.skipped || 0}
             </p>
             {(result.passwords || []).length > 0 ? (
               <>

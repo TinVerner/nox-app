@@ -3,6 +3,7 @@ import { prisma } from '../../shared/prisma.js'
 import { idParam } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
 import { rebuildRatings } from '../rating/list.js'
+import { broadcastGames } from '../../realtime/games-ws.js'
 import { lockNight, minskDate, nightCancelBlocked, nightEditBlocked, nightExtras, nightJson, promoteWaiting, PUBLIC_NIGHT, takenCounts } from './night.js'
 
 const router = Router()
@@ -87,7 +88,10 @@ router.patch('/games/:id', async (req, res) => {
   const blocked = nightEditBlocked(night)
   if (blocked) return res.status(409).json({ error: blocked })
   const data = {}
-  if (req.body.title !== undefined) data.title = req.body.title
+  if (req.body.title !== undefined) {
+    data.title = String(req.body.title ?? '').trim()
+    if (!data.title) return res.status(400).json({ error: 'нужно название' })
+  }
   if (req.body.startsAt !== undefined) data.startsAt = minskDate(req.body.startsAt)
   if (req.body.endsAt !== undefined) data.endsAt = minskDate(req.body.endsAt)
   if ((data.startsAt && Number.isNaN(data.startsAt.getTime())) || (req.body.endsAt !== undefined && (!data.endsAt || Number.isNaN(data.endsAt.getTime())))) {
@@ -98,9 +102,6 @@ router.patch('/games/:id', async (req, res) => {
   if (nextStart && nextEnd && nextEnd.getTime() <= nextStart.getTime()) {
     return res.status(400).json({ error: 'конец должен быть позже начала' })
   }
-  if (req.body.place !== undefined || req.body.description !== undefined) {
-    data.description = req.body.description ?? req.body.place
-  }
   if (req.body.seats !== undefined || req.body.capacity !== undefined) {
     data.capacity = Number(req.body.capacity ?? req.body.seats)
     if (!Number.isInteger(data.capacity) || data.capacity < 1) {
@@ -108,7 +109,7 @@ router.patch('/games/:id', async (req, res) => {
     }
   }
   if (req.body.kind !== undefined || req.body.format !== undefined) {
-    data.format = req.body.format || req.body.kind
+    data.format = String(req.body.format || req.body.kind || '').trim() || 'CLASSIC'
   }
   if (req.body.status !== undefined) {
     if (!HOST_STATUSES.has(req.body.status)) return res.status(400).json({ error: STATUS_ERROR })
@@ -153,6 +154,7 @@ router.post('/games/:id/cancel', async (req, res) => {
       })),
     })
   }
+  broadcastGames(`Игра отменена: ${night.title}`)
   const taken = await takenCounts([id])
   res.json(nightJson(updated, taken.get(id) || 0))
 })

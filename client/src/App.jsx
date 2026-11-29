@@ -49,6 +49,14 @@ function passwordMeetsRules(password) {
   )
 }
 
+// Ошибка API или сети не должна класть в state объект вместо массива: на нём падает .map.
+function loadList(path, set) {
+  apiFetch(path)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => { if (Array.isArray(data)) set(data) })
+    .catch(() => {})
+}
+
 function App() {
   const { me, setMe, logout: endSession } = useSession()
   const [screen, setScreen] = useState('home')
@@ -135,17 +143,17 @@ function App() {
 
   useEffect(() => {
     if (screen !== 'news') return
-    apiFetch('/api/news').then((r) => r.json()).then(setNews)
+    loadList('/api/news', setNews)
   }, [screen])
 
   useEffect(() => {
     if (screen !== 'games') return
-    apiFetch('/api/games').then((r) => r.json()).then(setGames)
+    loadList('/api/games', setGames)
   }, [screen, gamesReload])
 
   useEffect(() => {
     if (screen !== 'rating') return
-    apiFetch('/api/rating').then((r) => r.json()).then(setRating)
+    loadList('/api/rating', setRating)
   }, [screen])
 
   async function login(e) {
