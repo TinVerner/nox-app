@@ -17,10 +17,10 @@ export default function RegisterScreen({ email, nick, password, passwordAgain, e
         <form className="stack" onSubmit={onSubmit}>
           <p className="eyebrow">Регистрация</p>
           <h1>Создать аккаунт</h1>
-          <input placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input placeholder="ник" value={nick} onChange={(e) => setNick(e.target.value)} />
-          <input placeholder="пароль" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <input placeholder="Повторите пароль" type="password" value={passwordAgain} onChange={(e) => setPasswordAgain(e.target.value)} />
+          <input type="email" autoComplete="email" aria-label="Email" placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input autoComplete="nickname" aria-label="Ник" placeholder="ник" value={nick} onChange={(e) => setNick(e.target.value)} />
+          <input placeholder="пароль" type="password" autoComplete="new-password" aria-label="Пароль" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <input placeholder="Повторите пароль" type="password" autoComplete="new-password" aria-label="Повторите пароль" value={passwordAgain} onChange={(e) => setPasswordAgain(e.target.value)} />
           <button type="submit" disabled={busy}>{busy ? 'Регистрация…' : 'Создать'}</button>
           {error && <p className="error">{error}</p>}
         </form>

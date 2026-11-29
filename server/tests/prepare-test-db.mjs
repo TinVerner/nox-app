@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { existsSync } from 'node:fs'
 import {
   DEFAULT_TEST_DATABASE_URL,
   assertSafeTestDatabaseUrl,
@@ -45,13 +46,18 @@ if (docker.status !== 0) {
 const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 console.log(`[prepare-test-db] prisma migrate deploy → ${databaseNameFromUrl(url)}`)
 process.chdir(serverRoot)
-run('npx', ['prisma', 'migrate', 'deploy'], {
+// Без установленных зависимостей npx скачал бы последнюю Prisma (8.x) вместо 6.19.3 из lock-файла.
+if (!existsSync(path.join(serverRoot, 'node_modules', 'prisma', 'package.json'))) {
+  console.error('[prepare-test-db] Prisma не установлена: сначала выполните npm install в server/')
+  process.exit(1)
+}
+run('npx', ['--no-install', 'prisma', 'migrate', 'deploy'], {
   DATABASE_URL: url,
   // Avoid accidental use of working .env target if something clears env
   TEST_DATABASE_URL: url,
 })
 console.log('[prepare-test-db] prisma generate (sync client with schema)')
-run('npx', ['prisma', 'generate'], {
+run('npx', ['--no-install', 'prisma', 'generate'], {
   DATABASE_URL: url,
   TEST_DATABASE_URL: url,
 })

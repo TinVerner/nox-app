@@ -399,7 +399,8 @@ describe('Bookings API — запись на игровые вечера (§4.2)
   })
 
   it('20. цена вечера: сохраняется, проверяется и не меняется после первой записи', async () => {
-    const base = { title: 'Платный', startsAt: hoursFromNow(48).toISOString(), endsAt: hoursFromNow(52).toISOString(), capacity: 10 }
+    // PUBLISHED: без статуса сервер ставит PLANNED, и на такой вечер нельзя записаться.
+    const base = { title: 'Платный', status: 'PUBLISHED', startsAt: hoursFromNow(48).toISOString(), endsAt: hoursFromNow(52).toISOString(), capacity: 10 }
     const created = await request(app).post('/api/games').set('Cookie', host.cookie).send({ ...base, price: '15,5' })
     expect(created.status).toBe(201)
     expect(created.body.price).toBe(15.5)
