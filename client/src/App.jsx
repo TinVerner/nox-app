@@ -235,7 +235,7 @@ function App() {
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) return { ok: false, error: data.error || 'не вышло' }
-    return { ok: true, id: data.id }
+    return { ok: true, id: data.id, status: data.status }
   }
 
   async function createGame(payload) {

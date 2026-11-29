@@ -3,6 +3,7 @@ import Modal from '../components/Modal'
 import CancelBookingDialog from '../components/CancelBookingDialog'
 import RemoveRosterDialog from '../components/RemoveRosterDialog'
 import { apiFetch } from '../api'
+import { minskDateTime, nightParts, priceText, toMinskInput } from '../time'
 
 const FILTERS = [
   { id: 'ALL', label: 'Все' },
@@ -47,46 +48,6 @@ const STATUS_LABEL = {
 const KIND_LABEL = {
   CLASSIC: 'Классика',
   NOVICE: 'Новички',
-}
-
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
-const DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
-
-const WEEKDAY = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
-
-function minskFields(iso) {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Minsk',
-    weekday: 'short',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date)
-  const value = (type) => parts.find((part) => part.type === type).value
-  return value
-}
-
-function nightParts(iso, endsAt) {
-  const value = minskFields(iso)
-  if (!value) return { label: '', time: '' }
-  const end = endsAt ? minskFields(endsAt) : null
-  const startClock = `${value('hour')}:${value('minute')}`
-  const time = end ? `${startClock}–${end('hour')}:${end('minute')}` : startClock
-  return {
-    label: `${DAYS[WEEKDAY[value('weekday')]]} ${Number(value('day'))} ${MONTHS[Number(value('month')) - 1]}`,
-    time,
-  }
-}
-
-function toMinskInput(iso) {
-  const value = minskFields(iso)
-  if (!value) return ''
-  return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`
 }
 
 function liveMark(game, now = Date.now()) {
@@ -148,7 +109,7 @@ function indexBookings(rows) {
   for (const row of rows) {
     const gameId = Number(row.gameId)
     if (!gameId || !row.id) continue
-    map[gameId] = row.id
+    map[gameId] = { id: row.id, status: row.status }
     ids.push(gameId)
   }
   return { map, ids }
@@ -198,6 +159,8 @@ function GameModal({ game, onClose, onSave }) {
   const [seats, setSeats] = useState(game?.seats ?? '')
   const [kind, setKind] = useState(game?.kind || 'CLASSIC')
   const [price, setPrice] = useState(game?.price ?? 0)
+  // Записавшиеся уже видели цену — сервер её тоже не даст поменять.
+  const priceLocked = Boolean(game) && (game.taken ?? 0) > 0
   const [status, setStatus] = useState(game?.status || 'PUBLISHED')
   const [timeError, setTimeError] = useState('')
   const earliest = toMinskInput(new Date().toISOString())
@@ -218,8 +181,8 @@ function GameModal({ game, onClose, onSave }) {
       registrationDeadlineAt: deadline || null,
       seats: Number(seats),
       kind,
-      price: Number(price),
       status,
+      ...(priceLocked ? {} : { price: Number(price) || 0 }),
     })
     if (ok) onClose()
   }
@@ -237,11 +200,13 @@ function GameModal({ game, onClose, onSave }) {
         <input id="night-deadline" type="datetime-local" min={earliest} value={deadline} onChange={(event) => { setTimeError(''); setDeadline(event.target.value) }} />
         {timeError ? <p className="error">{timeError}</p> : null}
         <input type="number" min="1" value={seats} onChange={(event) => setSeats(event.target.value)} placeholder="мест" required />
+        <label htmlFor="night-price">Цена, BYN (0 — бесплатно)</label>
+        <input id="night-price" type="number" min="0" max="9999.99" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} disabled={priceLocked} />
+        {priceLocked ? <p className="muted">на вечер уже записались — цену не изменить</p> : null}
         <select value={kind} onChange={(event) => setKind(event.target.value)}>
           <option value="CLASSIC">Классика</option>
           <option value="NOVICE">Новички</option>
         </select>
-        <input type="number" min="0" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="цена" required />
         <select value={status} onChange={(event) => setStatus(event.target.value)}>
           <option value="DRAFT">Черновик</option>
           <option value="PUBLISHED">Опубликован</option>
@@ -344,9 +309,9 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
       }
       setBookedIds((ids) => (isBooked(ids, pending.id) ? ids : [...ids, Number(pending.id)]))
       if (result.id) {
-        setBookingByGame((map) => ({ ...map, [pending.id]: result.id }))
+        setBookingByGame((map) => ({ ...map, [pending.id]: { id: result.id, status: result.status } }))
       }
-      setBookResult({ ok: true })
+      setBookResult({ ok: true, waiting: result.status === 'WAITING' })
     } finally {
       setBooking(false)
     }
@@ -460,7 +425,7 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
 
   async function confirmCancel() {
     if (canceling || !cancelTarget) return
-    const bookingId = bookingByGame[cancelTarget.id]
+    const bookingId = bookingByGame[cancelTarget.id]?.id
     if (!bookingId) return
     setCanceling(true)
     setCancelError('')
@@ -547,7 +512,7 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
               {game.description ? <p>{game.description}</p> : null}
             </div>
             <div className="night-card__side">
-              {game.price > 0 && <span className="price">{game.price} BYN</span>}
+              <span className="price">{priceText(game.price)}</span>
               {staff && canEditNight(game) && (
                 <button type="button" className="btn-secondary btn-s" onClick={() => setEditor({ mode: 'edit', game })}>Изменить</button>
               )}
@@ -579,7 +544,9 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
               )}
               {!staff && isBooked(bookedIds, game.id) ? (
                 <>
-                  <button type="button" className="btn-primary btn-s" disabled>Вы записаны</button>
+                  <button type="button" className="btn-primary btn-s" disabled>
+                    {bookingByGame[game.id]?.status === 'WAITING' ? 'Вы в листе ожидания' : 'Вы записаны'}
+                  </button>
                   <button type="button" className="btn-ghost btn-s" onClick={() => { setCancelError(''); setCancelTarget(game) }}>Отменить</button>
                 </>
               ) : !staff && game.status !== 'CANCELLED' && (
@@ -606,7 +573,7 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
           {bookResult ? (
             <>
               {bookResult.ok ? (
-                <p>Вы записаны на игру</p>
+                <p>{bookResult.waiting ? 'Мест нет — вы в листе ожидания. Освободится место — придёт уведомление.' : 'Вы записаны на игру'}</p>
               ) : bookResult.error === 'уже записана' ? (
                 <p>Вы уже записаны</p>
               ) : bookResult.error === 'сначала войди' ? (
@@ -622,9 +589,9 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
             </>
           ) : (
             <>
-              <p>{new Date(pending.startsAt).toLocaleString('ru')}</p>
+              <p>{minskDateTime(pending.startsAt)}</p>
               <p className="muted">{pending.place}</p>
-              <p className="price">{pending.price > 0 ? `${pending.price} BYN` : '0 BYN'}</p>
+              <p className="price">{priceText(pending.price)}</p>
               <p>{pending.taken ?? 0} из {pending.seats}</p>
               {(pending.taken ?? 0) >= pending.seats && <p>Свободных мест нет. Вы попадёте в лист ожидания.</p>}
               <div className="modal-actions">

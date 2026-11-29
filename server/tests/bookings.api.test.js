@@ -397,4 +397,33 @@ describe('Bookings API — запись на игровые вечера (§4.2)
     const row = await prisma.booking.findUnique({ where: { id: booked.body.id } })
     expect(row.status).toBe('CANCELLED')
   })
+
+  it('20. цена вечера: сохраняется, проверяется и не меняется после первой записи', async () => {
+    const base = { title: 'Платный', startsAt: hoursFromNow(48).toISOString(), endsAt: hoursFromNow(52).toISOString(), capacity: 10 }
+    const created = await request(app).post('/api/games').set('Cookie', host.cookie).send({ ...base, price: '15,5' })
+    expect(created.status).toBe(201)
+    expect(created.body.price).toBe(15.5)
+
+    for (const price of [-1, 10000, 'abc', 1.234]) {
+      const bad = await request(app).post('/api/games').set('Cookie', host.cookie).send({ ...base, price })
+      expect(bad.status, String(price)).toBe(400)
+    }
+
+    const id = created.body.id
+    const free = await request(app).patch(`/api/games/${id}`).set('Cookie', host.cookie).send({ price: 0 })
+    expect(free.status).toBe(200)
+    expect(free.body.price).toBe(0)
+
+    const player = await createPlayerSession(app, prisma, { nick: 'Платит' })
+    expect((await book(app, id, player.cookie)).status).toBe(201)
+
+    const locked = await request(app).patch(`/api/games/${id}`).set('Cookie', host.cookie).send({ price: 20 })
+    expect(locked.status).toBe(409)
+    const same = await request(app).patch(`/api/games/${id}`).set('Cookie', host.cookie).send({ price: 0, title: 'Бесплатный' })
+    expect(same.status).toBe(200)
+    expect(same.body).toMatchObject({ price: 0, title: 'Бесплатный' })
+
+    const listed = await request(app).get('/api/games').set('Cookie', player.cookie)
+    expect(listed.body.find((g) => g.id === id)?.price).toBe(0)
+  })
 })

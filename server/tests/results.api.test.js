@@ -535,4 +535,20 @@ describe('Results & Rating API — внесение результатов и р
     expect(rating.body.length).toBeGreaterThan(0)
     expect(rating.body.some((row) => 'email' in row)).toBe(false)
   })
+
+  it('22. сумма очков без хвоста плавающей точки (0.1 + 0.2 = 0.3)', async () => {
+    const { host, night, players } = await setupHostNightPlayers(app, prisma, { title: 'Округление' })
+    // Игрок 0 — дон, победа города: база 0, остаются только доп. очки.
+    const pub = await publishResults(app, night.id, host.cookie, [
+      partyPayload(players, { winningSide: 'CITY', extras: { 0: 0.1 } }),
+      partyPayload(players, { winningSide: 'CITY', extras: { 0: 0.2 } }),
+    ])
+    expect(pub.status).toBe(200)
+    const stats = await getMeStats(app, players[0].cookie)
+    expect(stats.body.points).toBe(0.3)
+
+    await prisma.rating.deleteMany()
+    const rating = await getRating(app)
+    expect(rating.body.find((r) => r.id === players[0].user.id)?.points).toBe(0.3)
+  })
 })

@@ -4,6 +4,10 @@ import { idParam, num } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
 
 const router = Router()
+// Колонка Decimal(8,2): больше — ошибка БД вместо понятного ответа.
+const POINTS_LIMIT = 1e6
+const pointsOk = (value) => Math.abs(num(value)) < POINTS_LIMIT
+const POINTS_ERROR = 'очки — число по модулю меньше миллиона'
 
 router.get('/point-rules', async (req, res) => {
   const me = await meOrNull(req)
@@ -26,6 +30,7 @@ router.post('/point-rules', async (req, res) => {
   const playerRole = String(req.body.playerRole || '').trim()
   const gameResult = String(req.body.gameResult || '').trim()
   if (!format || !playerRole || !gameResult) return res.status(400).json({ error: 'нужны формат, роль и исход' })
+  if (!pointsOk(req.body.points)) return res.status(400).json({ error: POINTS_ERROR })
   try {
     const rule = await prisma.pointRule.create({
       data: { format, playerRole, gameResult, points: num(req.body.points), isActive: req.body.isActive !== false },
@@ -66,7 +71,10 @@ router.patch('/point-rules/:id', async (req, res) => {
     if (!gameResult) return res.status(400).json({ error: 'нужен исход' })
     data.gameResult = gameResult
   }
-  if (req.body.points !== undefined) data.points = num(req.body.points)
+  if (req.body.points !== undefined) {
+    if (!pointsOk(req.body.points)) return res.status(400).json({ error: POINTS_ERROR })
+    data.points = num(req.body.points)
+  }
   if (req.body.isActive !== undefined) data.isActive = Boolean(req.body.isActive)
   try {
     const updated = await prisma.pointRule.update({ where: { id }, data })

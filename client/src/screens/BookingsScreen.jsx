@@ -1,23 +1,11 @@
 import { useEffect, useState } from 'react'
 import CancelBookingDialog from '../components/CancelBookingDialog'
 import { apiFetch } from '../api'
+import { nightParts } from '../time'
 
 const STATUS = {
   CONFIRMED: 'Подтверждена',
   WAITING: 'Ожидание',
-}
-
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
-const DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
-
-function nightParts(iso) {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return { label: '', time: '' }
-  const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-  return {
-    label: `${DAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`,
-    time,
-  }
 }
 
 function showPoints(value) {
