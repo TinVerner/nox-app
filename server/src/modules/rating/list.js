@@ -28,7 +28,7 @@ function partyFilter(ids) {
 export async function computeRatingRows() {
   const players = await prisma.user.findMany({
     where: { role: 'PLAYER' },
-    select: { id: true, displayName: true, email: true },
+    select: { id: true, displayName: true },
   })
   const ids = players.map((player) => player.id)
   const played = ids.length
@@ -72,7 +72,6 @@ export async function computeRatingRows() {
     const row = stats.get(player.id)
     return {
       id: player.id,
-      email: player.email,
       nick: player.displayName,
       points: row.points,
       games: row.games,
@@ -143,7 +142,7 @@ async function roleStatsByUser(ids) {
 export async function ratingList() {
   let stored = await prisma.rating.findMany({
     where: { user: { role: 'PLAYER' } },
-    include: { user: { select: { id: true, displayName: true, email: true } } },
+    include: { user: { select: { id: true, displayName: true } } },
   })
   if (!stored.length) {
     const rebuilt = await rebuildRatings()
@@ -158,7 +157,6 @@ export async function ratingList() {
       const wins = row.wins
       return {
         id: row.user.id,
-        email: row.user.email,
         nick: row.user.displayName,
         points,
         games,

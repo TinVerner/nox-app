@@ -2,14 +2,12 @@ import { Router } from 'express'
 import { prisma } from '../../shared/prisma.js'
 import { idParam, num } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
-import { alignClassicRules } from './rules.js'
 
 const router = Router()
 
 router.get('/point-rules', async (req, res) => {
   const me = await meOrNull(req)
   if (!isHost(me)) return res.status(403).json({ error: 'только ведущий' })
-  await alignClassicRules()
   const rules = await prisma.pointRule.findMany({ orderBy: [{ format: 'asc' }, { playerRole: 'asc' }] })
   res.json(rules.map((rule) => ({
     id: rule.id,

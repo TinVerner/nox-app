@@ -10,8 +10,24 @@ export function useGamesSocket(screen) {
 
   useEffect(() => {
     let socket
-    try {
-      socket = new WebSocket(api.replace(/^http/, 'ws') + '/ws')
+    let retry
+    let closed = false
+    let wasOpen = false
+    // nginx рвёт тихий сокет через час, API может перезапуститься — переподключаемся сами.
+    function connect() {
+      try {
+        socket = new WebSocket(api.replace(/^http/, 'ws') + '/ws')
+      } catch {
+        return
+      }
+      // После переподключения перечитываем расписание: события за время обрыва потеряны.
+      socket.onopen = () => {
+        if (wasOpen) setGamesReload((n) => n + 1)
+        wasOpen = true
+      }
+      socket.onclose = () => {
+        if (!closed) retry = window.setTimeout(connect, 3000)
+      }
       socket.onmessage = (event) => {
         let data
         try {
@@ -28,15 +44,12 @@ export function useGamesSocket(screen) {
         if (current !== 'games' && current !== 'home') return
         setGamesReload((n) => n + 1)
       }
-    } catch {
-      return
     }
+    connect()
     return () => {
-      try {
-        socket.close()
-      } catch {
-        // the schedule still loads through the normal fetch
-      }
+      closed = true
+      window.clearTimeout(retry)
+      socket?.close()
     }
   }, [])
 

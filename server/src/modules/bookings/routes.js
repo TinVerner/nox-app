@@ -8,6 +8,7 @@ import { scoreOf } from '../results/score.js'
 import { bookingMessage, nightLabel, notifyHost } from './notify-host.js'
 
 const WAITLIST_SIZE = 4
+const HOST_REMOVED = 'снят ведущим'
 
 const router = Router()
 
@@ -32,6 +33,9 @@ router.post('/games/:id/book', async (req, res) => {
       where: { gameNightId_userId: { gameNightId: id, userId: me.id } },
     })
     if (existing && existing.status !== 'CANCELLED') return { httpStatus: 409, error: 'уже записана' }
+    if (existing?.cancellationReason?.startsWith(HOST_REMOVED)) {
+      return { httpStatus: 403, error: 'ведущий снял вас с этого вечера' }
+    }
     const confirmed = await tx.booking.count({ where: { gameNightId: id, status: 'CONFIRMED' } })
     let status = 'CONFIRMED'
     if (confirmed >= night.capacity) {
@@ -197,7 +201,7 @@ router.delete('/games/:id/bookings/:bookingId', async (req, res) => {
   if (await nightHasPublishedResults(nightId)) {
     return res.status(403).json({ error: 'нельзя снимать после публикации результатов' })
   }
-  const cancellationReason = `снят ведущим: ${reason}`
+  const cancellationReason = `${HOST_REMOVED}: ${reason}`
   const outcome = await prisma.$transaction(async (tx) => {
     await lockNight(tx, nightId)
     const booking = await tx.booking.findUnique({ where: { id: bookingId }, include: { night: true } })

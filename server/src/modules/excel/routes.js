@@ -35,10 +35,19 @@ router.get('/excel/export', async (req, res) => {
   }
 })
 
-router.post('/excel/import', upload.single('file'), async (req, res) => {
+// Сначала админ, потом файл: иначе гость грузит 5 МБ в память до отказа.
+async function adminOnly(req, res, next) {
   try {
-    const me = await requireAdmin(req, res)
-    if (!me) return
+    req.admin = await requireAdmin(req, res)
+    if (req.admin) next()
+  } catch (error) {
+    next(error)
+  }
+}
+
+router.post('/excel/import', adminOnly, upload.single('file'), async (req, res) => {
+  try {
+    const me = req.admin
     if (!req.file?.buffer?.length) {
       return res.status(400).json({ error: 'нужен файл .xlsx' })
     }

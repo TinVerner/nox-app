@@ -326,4 +326,21 @@ describe('Auth API — регистрация и вход (§4.1)', () => {
     const reuse = await request(app).get('/api/me').set('Cookie', sessionCookieHeader(sid))
     expect(reuse.status).toBe(401)
   })
+
+  it('12. ник из пробелов или длиннее 100 символов отклоняется', async () => {
+    const blank = await request(app).post('/api/register').send({
+      email: uniqueEmail('blank-nick'),
+      password: VALID_PASSWORD,
+      nick: '   ',
+    })
+    expect(blank.status).toBe(400)
+
+    const long = await request(app).post('/api/register').send({
+      email: uniqueEmail('long-nick'),
+      password: VALID_PASSWORD,
+      nick: 'я'.repeat(101),
+    })
+    expect(long.status).toBe(400)
+    expect(long.body.error).toMatch(/ник/i)
+  })
 })

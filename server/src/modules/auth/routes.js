@@ -79,9 +79,12 @@ router.post('/logout', async (req, res) => {
 })
 
 router.post('/register', async (req, res) => {
-  const { password, nick } = req.body
+  const { password } = req.body
+  const nick = String(req.body.nick ?? '').trim()
   const email = normalizeEmail(req.body.email)
   if (!email || !password || !nick) return res.status(400).json({ error: 'email, password, nick обязательны' })
+  if (nick.length > 100) return res.status(400).json({ error: 'ник слишком длинный' })
+  if (email.length > 255) return res.status(400).json({ error: 'email слишком длинный' })
   if (!passwordMeetsRules(password)) {
     return res.status(400).json({
       error: 'Пароль не соответствует требованиям: минимум 8 символов, цифра, заглавная буква и спецсимвол',
@@ -91,7 +94,7 @@ router.post('/register', async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 10)
   try {
     const user = await prisma.user.create({
-      data: { email, passwordHash, displayName: String(nick).trim(), role: 'PLAYER' },
+      data: { email, passwordHash, displayName: nick, role: 'PLAYER' },
     })
     res.status(201).json({ id: user.id, email: user.email, nick: user.displayName, role: user.role })
   } catch (error) {

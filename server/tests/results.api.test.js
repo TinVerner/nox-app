@@ -166,7 +166,8 @@ describe('Results & Rating API — внесение результатов и р
 
     expect(await ratingRow(prisma, players[0].user.id)).toBeNull()
     const afterRating = await getRating(app)
-    expect(afterRating.body.filter((r) => r.email?.startsWith('autotest+'))).toHaveLength(0)
+    const ids = new Set(players.map((p) => p.user.id))
+    expect(afterRating.body.filter((r) => ids.has(r.id))).toHaveLength(0)
 
     const afterStats = await getMeStats(app, players[0].cookie)
     expect(afterStats.body).toMatchObject({ points: 0, games: 0, wins: 0 })
@@ -429,7 +430,8 @@ describe('Results & Rating API — внесение результатов и р
 
     const rating = await getRating(app)
     expect(rating.status).toBe(200)
-    const rows = rating.body.filter((r) => r.email?.startsWith('autotest+'))
+    const ids = new Set(players.map((p) => p.user.id))
+    const rows = rating.body.filter((r) => ids.has(r.id))
     for (let i = 1; i < rows.length; i += 1) {
       const prev = rows[i - 1]
       const cur = rows[i]
@@ -458,7 +460,8 @@ describe('Results & Rating API — внесение результатов и р
 
     const rating = await getRating(app)
     expect(rating.status).toBe(200)
-    const rows = rating.body.filter((r) => r.email?.startsWith('autotest+'))
+    const ids = new Set(players.map((p) => p.user.id))
+    const rows = rating.body.filter((r) => ids.has(r.id))
     expect(rows.length).toBe(7) // 8-й skipped
     expect(rows.every((r) => r.games > 0)).toBe(true)
     expect(rows.find((r) => r.id === players[7].user.id)).toBeUndefined()
@@ -495,5 +498,41 @@ describe('Results & Rating API — внесение результатов и р
     expect(await ratingRow(prisma, players[3].user.id)).toBeNull()
     const rating = await getRating(app)
     expect(rating.body.find((r) => r.id === players[3].user.id)).toBeUndefined()
+  })
+
+  it('19. черновик поверх опубликованных результатов — 409, рейтинг не трогается', async () => {
+    const { host, night, players } = await setupHostNightPlayers(app, prisma, { title: 'ДрафтПослеПубликации' })
+    const pub = await publishResults(app, night.id, host.cookie, [
+      partyPayload(players, { winningSide: 'CITY' }),
+    ])
+    expect(pub.status).toBe(200)
+    const before = await ratingRow(prisma, players[0].user.id)
+
+    const draft = await saveDraft(app, night.id, host.cookie, [
+      partyPayload(players, { winningSide: 'MAFIA' }),
+    ])
+    expect(draft.status).toBe(409)
+    const parties = await prisma.party.findMany({ where: { gameNightId: night.id } })
+    expect(parties.every((p) => p.status === 'PUBLISHED')).toBe(true)
+    expect(await ratingRow(prisma, players[0].user.id)).toEqual(before)
+  })
+
+  it('20. протокол отменённого вечера не сохраняется', async () => {
+    const { host, night, players } = await setupHostNightPlayers(app, prisma, { title: 'Отменённый' })
+    await prisma.gameNight.update({ where: { id: night.id }, data: { status: 'CANCELLED' } })
+    const res = await publishResults(app, night.id, host.cookie, [
+      partyPayload(players, { winningSide: 'CITY' }),
+    ])
+    expect(res.status).toBe(409)
+    expect(await prisma.party.count({ where: { gameNightId: night.id } })).toBe(0)
+  })
+
+  it('21. публичный рейтинг не отдаёт email игроков', async () => {
+    const { host, night, players } = await setupHostNightPlayers(app, prisma, { title: 'БезПочты' })
+    await publishResults(app, night.id, host.cookie, [partyPayload(players, { winningSide: 'CITY' })])
+    const rating = await request(app).get('/api/rating')
+    expect(rating.status).toBe(200)
+    expect(rating.body.length).toBeGreaterThan(0)
+    expect(rating.body.some((row) => 'email' in row)).toBe(false)
   })
 })

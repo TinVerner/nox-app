@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../../shared/prisma.js'
 import { findUserByEmail, normalizeEmail } from '../auth/session.js'
-import { ratingList, rebuildRatings } from '../rating/list.js'
+import { rebuildRatings } from '../rating/list.js'
 
 const ROLES = new Set(['PLAYER', 'HOST', 'ADMIN'])
 const USER_STATUSES = new Set(['ACTIVE', 'BLOCKED'])
@@ -207,7 +207,6 @@ export async function importClubWorkbook(buffer, adminId) {
     users: { created: 0, updated: 0, skipped: 0 },
     game_nights: { created: 0, updated: 0, skipped: 0 },
     bookings: { created: 0, updated: 0, skipped: 0 },
-    rating: { created: 0, updated: 0, skipped: 0 },
     errors: [],
     // Новым аккаунтам выдаётся случайный пароль; админ передаёт его игроку один раз.
     passwords: [],
@@ -359,53 +358,6 @@ export async function importClubWorkbook(buffer, adminId) {
       summary.errors.push(`bookings ${userEmail} / ${gameNightId}: ${rowError(error)}`)
       summary.bookings.skipped += 1
     }
-  }
-
-  const ratingSheet = sheetData(workbook, 'rating')
-  for (const row of ratingSheet.rows) {
-    const userEmail = normalizeEmail(asText(cell(row, ratingSheet.headers, 'userEmail')))
-    if (!userEmail) {
-      summary.rating.skipped += 1
-      continue
-    }
-    const userId = usersByEmail.get(userEmail)
-    if (!userId) {
-      summary.errors.push(`rating: пользователь ${userEmail} не найден`)
-      summary.rating.skipped += 1
-      continue
-    }
-    const points = asDecimal(cell(row, ratingSheet.headers, 'points'))
-    const games = asInt(cell(row, ratingSheet.headers, 'games'))
-    const wins = asInt(cell(row, ratingSheet.headers, 'wins'))
-    if (points == null || games == null || games < 0 || wins == null || wins < 0) {
-      summary.errors.push(`rating ${userEmail}: нужны points, games, wins`)
-      summary.rating.skipped += 1
-      continue
-    }
-    if (wins > games) {
-      summary.errors.push(`rating ${userEmail}: wins не больше games`)
-      summary.rating.skipped += 1
-      continue
-    }
-    try {
-      const existing = await prisma.rating.findUnique({ where: { userId } })
-      const data = { points, games, wins }
-      if (existing) {
-        await prisma.rating.update({ where: { userId }, data })
-        summary.rating.updated += 1
-      } else {
-        await prisma.rating.create({ data: { userId, ...data } })
-        summary.rating.created += 1
-      }
-    } catch (error) {
-      summary.errors.push(`rating ${userEmail}: ${rowError(error)}`)
-      summary.rating.skipped += 1
-    }
-  }
-
-  // Touch list so empty-cache heal stays consistent after import without rating sheet.
-  if (!ratingSheet.rows.length) {
-    await ratingList()
   }
 
   return summary

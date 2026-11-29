@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { prisma } from '../../shared/prisma.js'
 import { idParam, num } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
-import { alignClassicRules, findActivePointRule } from '../point-rules/rules.js'
+import { findActivePointRule } from '../point-rules/rules.js'
 import { rebuildRatings } from '../rating/list.js'
 import { MIN_CONFIRMED, ROLE_CODES, SIDE_CODES, lineScore, nightSums, parseExtra, round2 } from './calc.js'
 
@@ -212,6 +212,7 @@ function fail(res, status, error) {
 async function prepare(night, body, publish) {
   const parties = Array.isArray(body?.parties) ? body.parties : null
   if (!parties) return { error: 'нужен список партий', status: 400 }
+  if (night.status === 'CANCELLED') return { error: 'вечер отменён', status: 409 }
   if (!nightStarted(night)) {
     return { error: 'Вечер ещё не начался', status: 400 }
   }
@@ -221,7 +222,11 @@ async function prepare(night, body, publish) {
   if (confirmedIds.size < MIN_CONFIRMED) {
     return { error: 'Вечер не состоялся: подтверждено меньше 8 игроков', status: 400 }
   }
-  await alignClassicRules()
+  if (!publish) {
+    // Черновик снял бы опубликованные партии из «Сыгранных», а рейтинг остался бы со старыми очками.
+    const published = await prisma.party.count({ where: { gameNightId: night.id, status: { in: [...PUBLISHED] } } })
+    if (published) return { error: 'результаты уже опубликованы — сохраните правки публикацией', status: 409 }
+  }
   if (publish && parties.length === 0) return { error: 'нужна хотя бы одна партия', status: 400 }
   const existingIds = parties.map((party) => Number(party.id)).filter((id) => Number.isInteger(id) && id > 0)
   const existing = existingIds.length
