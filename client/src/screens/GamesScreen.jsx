@@ -383,6 +383,27 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
     setRosterError('')
   }
 
+  async function restoreToRoster(row) {
+    if (rosterBusy || !rosterGame) return
+    setRosterBusy(true)
+    setRosterError('')
+    try {
+      const res = await apiFetch('/api/games/' + rosterGame.id + '/bookings/' + row.id + '/restore', { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setRosterError(data.error || 'не вышло')
+        return
+      }
+      setRoster((current) => (current
+        ? { ...current, removed: (current.removed || []).filter((item) => item.id !== row.id) }
+        : current))
+    } catch {
+      setRosterError('не вышло')
+    } finally {
+      setRosterBusy(false)
+    }
+  }
+
   function askRemoveFromRoster(row) {
     if (rosterBusy || !rosterGame || !roster?.canEditRoster) return
     setRemoveError('')
@@ -697,6 +718,24 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
                   ))}
                 </div>
               )}
+              {roster.removed?.length ? (
+                <div className="stack night-roster">
+                  <p className="muted">Сняты ведущим — после «Вернуть» игрок сможет записаться сам</p>
+                  {roster.removed.map((row) => (
+                    <div key={row.id} className="night-roster__row">
+                      <span>
+                        {row.nick}
+                        {row.reason ? <span className="muted"> · {row.reason}</span> : null}
+                      </span>
+                      {canManageNight(rosterGame) ? (
+                        <button type="button" className="btn-ghost btn-s" disabled={rosterBusy} onClick={() => restoreToRoster(row)}>
+                          Вернуть
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </>
           )}
           <div className="modal-actions">
