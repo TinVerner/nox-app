@@ -36,7 +36,6 @@ export default function MembersScreen({ onOpen }) {
           <option value="">все роли</option>
           <option value="PLAYER">игрок</option>
           <option value="HOST">ведущий</option>
-          <option value="ADMIN">администратор</option>
         </select>
       </div>
       {members === null ? null : visible.length === 0 ? (

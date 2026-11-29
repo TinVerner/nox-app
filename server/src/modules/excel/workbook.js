@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '../../shared/prisma.js'
 import { findUserByEmail, normalizeEmail } from '../auth/session.js'
 import { rebuildRatings } from '../rating/list.js'
+import { parsePrice } from '../game-nights/night.js'
 
 const ROLES = new Set(['PLAYER', 'HOST', 'ADMIN'])
 const USER_STATUSES = new Set(['ACTIVE', 'BLOCKED'])
@@ -137,6 +138,7 @@ export async function buildClubWorkbook() {
     { header: 'endsAt', key: 'endsAt', width: 24 },
     { header: 'registrationDeadlineAt', key: 'registrationDeadlineAt', width: 24 },
     { header: 'capacity', key: 'capacity', width: 10 },
+    { header: 'price', key: 'price', width: 10 },
     { header: 'status', key: 'status', width: 12 },
   ]
   for (const night of nights) {
@@ -152,6 +154,7 @@ export async function buildClubWorkbook() {
         ? night.registrationDeadlineAt.toISOString()
         : '',
       capacity: night.capacity,
+      price: Number(night.price),
       status: night.status,
     })
   }
@@ -275,7 +278,9 @@ export async function importClubWorkbook(buffer, adminId) {
     const statusRaw = asText(cell(row, nightsSheet.headers, 'status')).toUpperCase() || 'PLANNED'
     const status = NIGHT_STATUSES.has(statusRaw) ? statusRaw : null
     const id = asInt(cell(row, nightsSheet.headers, 'id'))
-    if (!title || !format || !hostEmail || !startsAt || capacity == null || capacity < 1 || !status) {
+    const priceRaw = cell(row, nightsSheet.headers, 'price')
+    const price = priceRaw === '' ? undefined : parsePrice(priceRaw)
+    if (!title || !format || !hostEmail || !startsAt || capacity == null || capacity < 1 || !status || price === null) {
       summary.errors.push(`game_nights ${title || id || '?'}: неполные данные`)
       summary.game_nights.skipped += 1
       continue
@@ -297,6 +302,8 @@ export async function importClubWorkbook(buffer, adminId) {
       capacity,
       status,
     }
+    // Пустая ячейка не обнуляет цену существующего вечера; новый получит 0 по умолчанию.
+    if (price !== undefined) data.price = price
     try {
       const existing = id ? await prisma.gameNight.findUnique({ where: { id } }) : null
       if (existing) {

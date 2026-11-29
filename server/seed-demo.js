@@ -1,4 +1,9 @@
 import 'dotenv/config'
+
+// У демо-аккаунтов (включая admin@nox.club) известный пароль — на рабочей базе их создавать нельзя.
+if (process.env.NODE_ENV === 'production') {
+  throw new Error('seed-demo: не запускать при NODE_ENV=production')
+}
 import bcrypt from 'bcryptjs'
 import { PrismaClient } from '@prisma/client'
 

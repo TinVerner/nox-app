@@ -1,10 +1,10 @@
 import { Router } from 'express'
 import { prisma } from '../../shared/prisma.js'
-import { idParam } from '../../shared/input.js'
+import { idParam, num } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
 import { rebuildRatings } from '../rating/list.js'
 import { broadcastGames } from '../../realtime/games-ws.js'
-import { lockNight, minskDate, nightCancelBlocked, nightEditBlocked, nightExtras, nightJson, promoteWaiting, PUBLIC_NIGHT, takenCounts } from './night.js'
+import { lockNight, minskDate, nightCancelBlocked, nightEditBlocked, nightExtras, nightJson, parsePrice, PRICE_ERROR, promoteWaiting, PUBLIC_NIGHT, takenCounts } from './night.js'
 
 const router = Router()
 // CANCELLED ставит только /cancel (с уведомлениями), DONE вручную запер бы будущий вечер.
@@ -63,6 +63,8 @@ router.post('/games', async (req, res) => {
   }
   const status = req.body.status || 'PLANNED'
   if (!HOST_STATUSES.has(status)) return res.status(400).json({ error: STATUS_ERROR })
+  const price = parsePrice(req.body.price)
+  if (price === null) return res.status(400).json({ error: PRICE_ERROR })
   const item = await prisma.gameNight.create({
     data: {
       hostId: me.id,
@@ -71,6 +73,7 @@ router.post('/games', async (req, res) => {
       endsAt,
       description,
       capacity,
+      price,
       format: req.body.format || req.body.kind || 'CLASSIC',
       status,
       ...nightExtras(req.body),
@@ -115,9 +118,19 @@ router.patch('/games/:id', async (req, res) => {
     if (!HOST_STATUSES.has(req.body.status)) return res.status(400).json({ error: STATUS_ERROR })
     data.status = req.body.status
   }
+  if (req.body.price !== undefined) {
+    data.price = parsePrice(req.body.price)
+    if (data.price === null) return res.status(400).json({ error: PRICE_ERROR })
+  }
   Object.assign(data, nightExtras(req.body))
   const outcome = await prisma.$transaction(async (tx) => {
     await lockNight(tx, id)
+    if (data.price !== undefined) {
+      // Записавшиеся видели одну цену — после первой брони её не меняем.
+      const current = await tx.gameNight.findUnique({ where: { id }, select: { price: true } })
+      const booked = await tx.booking.count({ where: { gameNightId: id, status: { in: ['CONFIRMED', 'WAITING'] } } })
+      if (booked && num(current.price) !== data.price) return { error: 'цену можно менять, пока никто не записан' }
+    }
     if (data.capacity !== undefined) {
       const confirmed = await tx.booking.count({ where: { gameNightId: id, status: 'CONFIRMED' } })
       if (data.capacity < confirmed) return { error: `уже записано ${confirmed} — мест не может быть меньше` }

@@ -1,4 +1,5 @@
 import { prisma } from '../../shared/prisma.js'
+import { num } from '../../shared/input.js'
 
 export const PUBLIC_NIGHT = new Set(['PUBLISHED', 'OPEN'])
 
@@ -45,10 +46,21 @@ export function nightJson(night, taken = 0) {
     status: night.status,
     kind: night.format,
     format: night.format,
-    price: 0,
+    price: num(night.price),
     hostId: night.hostId,
     taken,
   }
+}
+
+export const PRICE_ERROR = 'цена — от 0 до 9999.99 BYN'
+
+/** Цена в BYN: пусто → 0 (бесплатно); число 0–9999.99 с сотыми; иначе null. */
+export function parsePrice(value) {
+  if (value == null || value === '') return 0
+  const text = String(value).trim().replace(',', '.')
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
+  const price = Number(text)
+  return price < 10000 ? price : null
 }
 
 export function nightExtras(body) {

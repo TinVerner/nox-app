@@ -40,6 +40,7 @@ Table game_nights {
   ends_at timestamptz
   registration_deadline_at timestamptz
   capacity int [not null]
+  price decimal(8,2) [not null, default: 0, note: 'BYN, 0 — бесплатно']
   status varchar(20) [not null, default: 'PLANNED', note: 'PLANNED, PUBLISHED, OPEN, CANCELLED, DONE']
   created_at timestamptz [not null, default: `now()`]
   updated_at timestamptz [not null]

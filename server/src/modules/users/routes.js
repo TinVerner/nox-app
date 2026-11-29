@@ -45,7 +45,8 @@ router.patch('/users/:id/bonus', async (req, res) => {
   if (!user) return res.status(404).json({ error: 'не найдено' })
   if (user.role === 'ADMIN') return res.status(404).json({ error: 'не найдено' })
   const bonus = Number(req.body.bonus)
-  if (!Number.isFinite(bonus)) return res.status(400).json({ error: 'нужен баланс' })
+  // Колонка Decimal(10,2): больше — ошибка БД вместо понятного ответа.
+  if (!Number.isFinite(bonus) || Math.abs(bonus) >= 1e8) return res.status(400).json({ error: 'нужен баланс меньше 100 000 000' })
   const updated = await prisma.user.update({ where: { id }, data: { bonusBalance: bonus } })
   res.json(userJson(updated))
 })

@@ -20,12 +20,13 @@ export default function PlayersScreen({ onOpen }) {
       apiFetch('/api/rating').then((r) => (r.ok ? r.json() : [])),
     ])
       .then(([members, rating]) => {
-        const byNick = new Map((rating || []).map((row) => [row.nick, row]))
+        // По id: ники не уникальны, два «Ани» получили бы одну статистику.
+        const byId = new Map((rating || []).map((row) => [row.id, row]))
         setRows((members || []).map((member) => ({
           id: member.id,
           nick: member.nick,
           role: member.role,
-          rating: byNick.get(member.nick) || null,
+          rating: byId.get(member.id) || null,
           bonus: member.bonus,
         })))
       })

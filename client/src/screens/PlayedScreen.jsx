@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api'
+import { nightParts } from '../time'
 
 const FORMAT_LABEL = {
   CLASSIC: 'Классика',
@@ -16,36 +17,6 @@ const ROLE_LABEL = {
 const SIDE_LABEL = {
   CITY: 'мирный город',
   MAFIA: 'мафия',
-}
-
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
-const DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
-const WEEKDAY = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
-
-function minskParts(iso) {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return null
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Minsk',
-    weekday: 'short',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date)
-  const value = (type) => parts.find((part) => part.type === type).value
-  return value
-}
-
-function nightWhen(iso) {
-  const value = minskParts(iso)
-  if (!value) return { date: '', time: '' }
-  return {
-    date: `${DAYS[WEEKDAY[value('weekday')]]} ${Number(value('day'))} ${MONTHS[Number(value('month')) - 1]}`,
-    time: `${value('hour')}:${value('minute')}`,
-  }
 }
 
 function showPoints(value) {
@@ -142,13 +113,13 @@ export default function PlayedScreen({ focusId = null }) {
       {rows && rows.length === 0 && !error ? <p className="muted">пока нет опубликованных вечеров</p> : null}
       <div className="played-list">
         {(rows || []).map((night) => {
-          const when = nightWhen(night.startsAt)
+          const when = nightParts(night.startsAt)
           const open = openId === night.id
           return (
             <article key={night.id} className={`played-card${open ? ' played-card--open' : ''}`}>
               <button type="button" className="played-card__head" onClick={() => toggle(night.id)} aria-expanded={open}>
                 <div className="played-card__when">
-                  <span>{when.date}</span>
+                  <span>{when.label}</span>
                   <span className="played-card__time">{when.time}</span>
                 </div>
                 <div className="played-card__meta">
@@ -182,7 +153,6 @@ export default function PlayedScreen({ focusId = null }) {
                                 <td className="night-rank__place">{row.place}</td>
                                 <td className="night-rank__nick">
                                   {row.label}
-                                  {row.kind === 'GUEST' ? <span className="muted"> · гость</span> : null}
                                 </td>
                                 <td className="night-rank__pts">{showPoints(row.total)}</td>
                               </tr>
@@ -216,7 +186,6 @@ export default function PlayedScreen({ focusId = null }) {
                                   <li key={player.id || `${party.id}-${player.label}`}>
                                     <span className="played-players__nick">
                                       {player.label}
-                                      {player.kind === 'GUEST' ? <span className="muted"> · гость</span> : null}
                                     </span>
                                     <span className="played-players__role">{roleText(player)}</span>
                                     <span className="played-players__pts">{showPoints(player.total)}</span>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api'
+import { minskDateTime } from '../time'
 
 const ROLE = {
   PLAYER: 'игрок',
@@ -16,12 +17,6 @@ function formatWinRate(value) {
   if (value == null || Number.isNaN(Number(value))) return '—'
   const n = Number(value)
   return Number.isInteger(n) ? `${n}%` : `${n.toFixed(1)}%`
-}
-
-function when(iso) {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 export default function MemberScreen({ memberId, onBack }) {
@@ -79,7 +74,7 @@ export default function MemberScreen({ memberId, onBack }) {
             ) : (
               member.recentNights.map((night) => (
                 <p key={night.id + '-' + night.bookingStatus}>
-                  {night.title} · {KIND[night.format] || night.format} · {when(night.startsAt)} · {night.bookingStatus}
+                  {night.title} · {KIND[night.format] || night.format} · {minskDateTime(night.startsAt)} · {night.bookingStatus}
                 </p>
               ))
             )}

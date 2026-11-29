@@ -1,22 +1,10 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api'
+import { nightParts, priceText } from '../time'
 
 const KIND_LABEL = {
   CLASSIC: 'Классика',
   NOVICE: 'Новички',
-}
-
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
-const DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
-
-function nightParts(iso) {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return { label: '', time: '' }
-  const time = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-  return {
-    label: `${DAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`,
-    time,
-  }
 }
 
 export default function HomeScreen({ onOpenSchedule, reloadKey = 0 }) {
@@ -65,7 +53,7 @@ export default function HomeScreen({ onOpenSchedule, reloadKey = 0 }) {
                     {game.description ? <p>{game.description}</p> : null}
                   </div>
                   <div className="night-card__side">
-                    {game.price > 0 ? <span className="price">{game.price} BYN</span> : <span />}
+                    <span className="price">{priceText(game.price)}</span>
                   </div>
                 </article>
               )

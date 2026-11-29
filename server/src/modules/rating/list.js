@@ -1,5 +1,6 @@
 import { prisma } from '../../shared/prisma.js'
 import { scoreOf } from '../results/score.js'
+import { round2 } from '../results/calc.js'
 import {
   applyPlay,
   emptyRoleBuckets,
@@ -73,7 +74,7 @@ export async function computeRatingRows() {
     return {
       id: player.id,
       nick: player.displayName,
-      points: row.points,
+      points: round2(row.points),
       games: row.games,
       wins: row.wins,
       winRate: winRate(row.wins, row.games),
@@ -205,7 +206,7 @@ export async function playerGameStats(userId) {
     }
   }
   return {
-    points,
+    points: round2(points),
     games,
     wins,
     winRate: winRate(wins, games),
