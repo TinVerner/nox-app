@@ -427,4 +427,32 @@ describe('Bookings API — запись на игровые вечера (§4.2)
     const listed = await request(app).get('/api/games').set('Cookie', player.cookie)
     expect(listed.body.find((g) => g.id === id)?.price).toBe(0)
   })
+
+  it('21. ведущий возвращает снятого игрока — тот снова может записаться', async () => {
+    const night = await createPublishedNight(prisma, { hostId: host.user.id, capacity: 4, title: 'Возврат' })
+    const player = await createPlayerSession(app, prisma, { nick: 'Вернувшийся' })
+    const booked = await book(app, night.id, player.cookie)
+    expect(booked.status).toBe(201)
+    const removed = await request(app)
+      .delete(`/api/games/${night.id}/bookings/${booked.body.id}`)
+      .set('Cookie', host.cookie)
+      .send({ reason: 'по ошибке' })
+    expect(removed.status).toBe(200)
+
+    const roster = await request(app).get(`/api/games/${night.id}/bookings`).set('Cookie', host.cookie)
+    expect(roster.body.removed).toEqual([
+      expect.objectContaining({ id: booked.body.id, userId: player.user.id, reason: 'по ошибке' }),
+    ])
+
+    const restorePath = `/api/games/${night.id}/bookings/${booked.body.id}/restore`
+    expect((await request(app).post(restorePath).set('Cookie', player.cookie)).status).toBe(403)
+    expect((await request(app).post(restorePath).set('Cookie', host.cookie)).status).toBe(200)
+    expect((await request(app).post(restorePath).set('Cookie', host.cookie)).status).toBe(404)
+
+    const again = await book(app, night.id, player.cookie)
+    expect(again.status).toBe(201)
+    expect(again.body.status).toBe('CONFIRMED')
+    const notes = await userNotifications(prisma, player.user.id)
+    expect(notes.some((n) => /разрешил вам снова записаться/.test(n.message))).toBe(true)
+  })
 })

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../src/app.js'
 import { prisma } from '../src/shared/prisma.js'
+import { alignClassicRules } from '../src/modules/point-rules/rules.js'
 import { assertConnectedToSafeTestDb } from './db-guard.js'
 import { cleanupAutotestUsers } from './auth-helpers.js'
 import {
@@ -550,5 +551,24 @@ describe('Results & Rating API — внесение результатов и р
     await prisma.rating.deleteMany()
     const rating = await getRating(app)
     expect(rating.body.find((r) => r.id === players[0].user.id)?.points).toBe(0.3)
+  })
+
+  it('23. правила очков: удалённое не возвращается, пустая таблица заполняется 8 правилами', async () => {
+    await assertConnectedToSafeTestDb(prisma)
+    const sheriff = await prisma.pointRule.findFirst({
+      where: { format: 'CLASSIC', playerRole: 'SHERIFF', gameResult: 'CITY' },
+    })
+    await prisma.pointRule.delete({ where: { id: sheriff.id } })
+    await alignClassicRules()
+    expect(await prisma.pointRule.count({
+      where: { format: 'CLASSIC', playerRole: 'SHERIFF', gameResult: 'CITY' },
+    })).toBe(0)
+
+    await prisma.pointRule.deleteMany()
+    await alignClassicRules()
+    expect(await prisma.pointRule.count({ where: { format: 'CLASSIC' } })).toBe(8)
+
+    // Вернуть правила к ожидаемым значениям для остальных тестов.
+    await ensureClassicTestRules(prisma)
   })
 })
