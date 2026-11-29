@@ -38,10 +38,10 @@ async function main() {
   await userByEmail('archie@nox.club', { displayName: 'Арчи', role: 'PLAYER' })
 
   const nights = [
-    { title: 'Субботняя мафия', format: 'CLASSIC', capacity: 10, startsAt: new Date('2026-11-21T18:00:00.000Z') },
-    { title: 'Пятничная классика', format: 'CLASSIC', capacity: 12, startsAt: new Date('2026-11-27T18:00:00.000Z') },
-    { title: 'Вечер новичков', format: 'NOVICE', capacity: 10, startsAt: new Date('2026-11-28T15:00:00.000Z') },
-    { title: 'Декабрьский стол', format: 'CLASSIC', capacity: 8, startsAt: new Date('2026-12-05T16:00:00.000Z') },
+    { title: 'Суббота без масок', format: 'CLASSIC', capacity: 10, startsAt: new Date('2026-11-21T18:00:00.000Z'), description: 'Вечер в NOX: садимся, блефуем, не прощаемся допоздна.' },
+    { title: 'Пятница на грани', format: 'CLASSIC', capacity: 12, startsAt: new Date('2026-11-27T18:00:00.000Z'), description: 'Классика после рабочей недели: разогрев перед субботой.' },
+    { title: 'Первый круг', format: 'NOVICE', capacity: 10, startsAt: new Date('2026-11-28T15:00:00.000Z'), description: 'Вечер для тех, кто только садится за красное и чёрное.' },
+    { title: 'Осенний кубок', format: 'CLASSIC', capacity: 8, startsAt: new Date('2026-12-05T16:00:00.000Z'), description: 'Турнирный стол — места были горячими, пока стол не отменили.' },
   ]
   for (const night of nights) {
     const existing = await prisma.gameNight.findFirst({ where: { title: night.title } })
@@ -53,16 +53,15 @@ async function main() {
       data: {
         ...night,
         hostId: tin.id,
-        description: 'клуб NOX',
         status: 'PUBLISHED',
       },
     })
     note('night', night.title + ' ' + night.format)
   }
 
-  const saturday = await prisma.gameNight.findFirst({ where: { title: 'Субботняя мафия' } })
-  const december = await prisma.gameNight.findFirst({ where: { title: 'Декабрьский стол' } })
-  const novice = await prisma.gameNight.findFirst({ where: { title: 'Вечер новичков' } })
+  const saturday = await prisma.gameNight.findFirst({ where: { title: 'Суббота без масок' } })
+  const december = await prisma.gameNight.findFirst({ where: { title: 'Осенний кубок' } })
+  const novice = await prisma.gameNight.findFirst({ where: { title: 'Первый круг' } })
 
   async function book(user, night) {
     if (!user || !night) return null
@@ -123,7 +122,7 @@ async function main() {
         { partyId: party.id, userId: dentessa.id, playerName: 'Дентесса', playerRole: 'Дон', gameResult: 'Победа', basePoints: 11 },
       ],
     })
-    note('party', 'Субботняя мафия: qwerty 8, Дентесса 11')
+    note('party', 'Суббота без масок: qwerty 8, Дентесса 11')
   } else skipped.push('party already')
 
   await seedCrowd(tin)
@@ -209,11 +208,11 @@ async function seedCrowd(tin) {
   }
 
   const extraNights = [
-    { title: 'Таблица рейтинга', format: 'CLASSIC', capacity: 20, startsAt: new Date('2026-10-18T16:00:00.000Z'), description: 'Игры, из которых собрана таблица рейтинга.' },
-    { title: 'Воскресный круг', format: 'CLASSIC', capacity: 12, startsAt: new Date('2026-11-22T16:00:00.000Z'), description: 'Открытый стол, гости приветствуются.' },
-    { title: 'Среда в NOX', format: 'NOVICE', capacity: 10, startsAt: new Date('2026-12-02T17:00:00.000Z'), description: 'Вечер для тех, кто только садится за стол.' },
-    { title: 'Декабрьская классика', format: 'CLASSIC', capacity: 10, startsAt: new Date('2026-12-12T16:00:00.000Z'), description: 'Обычная суббота клуба.' },
-    { title: 'Новогодний стол', format: 'CLASSIC', capacity: 14, startsAt: new Date('2026-12-26T17:00:00.000Z'), description: 'Праздничный вечер перед новым годом.' },
+    { title: 'Таблица рейтинга', format: 'CLASSIC', capacity: 20, startsAt: new Date('2026-10-18T16:00:00.000Z'), description: 'Стол, из которого собрана таблица — каждый фол на счету.' },
+    { title: 'Круг на выходных', format: 'CLASSIC', capacity: 12, startsAt: new Date('2026-11-22T16:00:00.000Z'), description: 'Открытый воскресный стол — гости и постоянные в одной колоде.' },
+    { title: 'Среда без форы', format: 'NOVICE', capacity: 10, startsAt: new Date('2026-12-02T17:00:00.000Z'), description: 'Середина недели в NOX: мягкий темп, жёсткий блеф.' },
+    { title: 'Декабрь без паузы', format: 'CLASSIC', capacity: 10, startsAt: new Date('2026-12-12T16:00:00.000Z'), description: 'Суббота клуба: тот же стол, новый состав, старый азарт.' },
+    { title: 'Канун в NOX', format: 'CLASSIC', capacity: 14, startsAt: new Date('2026-12-26T17:00:00.000Z'), description: 'Предновогодний стол — алиби под ёлкой не принимаются.' },
   ]
   for (const night of extraNights) {
     const existing = await prisma.gameNight.findFirst({ where: { title: night.title } })
@@ -233,9 +232,9 @@ async function seedCrowd(tin) {
   }
 
   const table = await prisma.gameNight.findFirst({ where: { title: 'Таблица рейтинга' } })
-  const sunday = await prisma.gameNight.findFirst({ where: { title: 'Воскресный круг' } })
-  const wednesday = await prisma.gameNight.findFirst({ where: { title: 'Среда в NOX' } })
-  const decemberClassic = await prisma.gameNight.findFirst({ where: { title: 'Декабрьская классика' } })
+  const sunday = await prisma.gameNight.findFirst({ where: { title: 'Круг на выходных' } })
+  const wednesday = await prisma.gameNight.findFirst({ where: { title: 'Среда без форы' } })
+  const decemberClassic = await prisma.gameNight.findFirst({ where: { title: 'Декабрь без паузы' } })
 
   async function bookNamed(user, night) {
     if (!user || !night) return null
