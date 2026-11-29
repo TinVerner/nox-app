@@ -53,7 +53,7 @@ describe('Bookings API — запись на игровые вечера (§4.2)
 
     const notes = await waitForHostNotifications(prisma, host.user.id, 1)
     expect(notes.length).toBe(1)
-    expect(notes[0].message).toMatch(/Анна записался\(ась\) на/)
+    expect(notes[0].message).toMatch(/Игрок Анна записался на/)
     expect(notes[0].message).toMatch(/Вечер CONFIRMED/)
     expect(notes[0].targetPath).toBe('/games')
   })
@@ -72,7 +72,7 @@ describe('Bookings API — запись на игровые вечера (§4.2)
     expect(b.body.status).toBe('WAITING')
 
     const notes = await waitForHostNotifications(prisma, host.user.id, 2)
-    expect(notes.map((n) => n.message).join('\n')).toMatch(/Второй встал\(а\) в лист ожидания/)
+    expect(notes.map((n) => n.message).join('\n')).toMatch(/Игрок Второй встал в лист ожидания/)
   })
 
   it('3. лист ожидания ограничен 4 местами — пятый получает отказ', async () => {
@@ -184,7 +184,7 @@ describe('Bookings API — запись на игровые вечера (§4.2)
     expect(row.cancellationReason).toMatch(/отмена игроком/i)
 
     const notes = await waitForHostNotifications(prisma, host.user.id, 2)
-    expect(notes.some((n) => /Ольга отменил\(а\) запись/.test(n.message))).toBe(true)
+    expect(notes.some((n) => /Игрок Ольга отменил запись/.test(n.message))).toBe(true)
   })
 
   it('12. отмена чужой записи запрещена', async () => {
@@ -269,11 +269,11 @@ describe('Bookings API — запись на игровые вечера (§4.2)
     expect(stillWaiting.status).toBe('WAITING')
 
     const promoteNotes = await userNotifications(prisma, w1.user.id)
-    expect(promoteNotes.some((n) => /Освободилось место — вы записаны на «Promote Queue»/.test(n.message))).toBe(true)
+    expect(promoteNotes.some((n) => /переведены из листа ожидания и записаны на «Promote Queue/.test(n.message))).toBe(true)
     expect(promoteNotes[0]?.targetPath).toBe('/bookings')
 
     const stillNotes = await userNotifications(prisma, w2.user.id)
-    expect(stillNotes.filter((n) => /Освободилось место/.test(n.message))).toHaveLength(0)
+    expect(stillNotes.filter((n) => /переведены из листа ожидания/.test(n.message))).toHaveLength(0)
   })
 
   it('16. отмена WAITING не вызывает promote', async () => {
@@ -297,7 +297,7 @@ describe('Bookings API — запись на игровые вечера (§4.2)
     expect(laterRow.status).toBe('WAITING')
 
     const promoteNotes = await userNotifications(prisma, later.user.id)
-    expect(promoteNotes.filter((n) => /Освободилось место/.test(n.message))).toHaveLength(0)
+    expect(promoteNotes.filter((n) => /переведены из листа ожидания/.test(n.message))).toHaveLength(0)
   })
 
   it('17. повторная запись после отмены восстанавливает ту же строку', async () => {

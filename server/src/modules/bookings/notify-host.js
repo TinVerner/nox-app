@@ -30,7 +30,7 @@ export async function notifyHost(night, message) {
 export function bookingMessage(action, nick, night) {
   const who = nick || 'Игрок'
   const label = nightLabel(night)
-  if (action === 'cancel') return `${who} отменил(а) запись на «${label}»`
-  if (action === 'wait') return `${who} встал(а) в лист ожидания на «${label}»`
-  return `${who} записался(ась) на «${label}»`
+  if (action === 'cancel') return `Игрок ${who} отменил запись на «${label}»`
+  if (action === 'wait') return `Игрок ${who} встал в лист ожидания на «${label}»`
+  return `Игрок ${who} записался на «${label}»`
 }

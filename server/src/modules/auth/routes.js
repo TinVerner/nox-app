@@ -2,12 +2,20 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../../shared/prisma.js'
 import { normalizePhone, phoneIsValid } from '../../shared/input.js'
+import { ROLE_CODES, ROLE_LABEL } from '../results/calc.js'
 import { playerGameStats } from '../rating/list.js'
 import { userJson } from '../users/user-json.js'
 import { clearSessionCookie, findUserByEmail, meOrNull, normalizeEmail, openSession, passwordMeetsRules } from './session.js'
 
 const router = Router()
-const EMPTY_STATS = { points: 0, games: 0, wins: 0, winRate: null, byRole: [] }
+const EMPTY_BY_ROLE = ROLE_CODES.map((role) => ({
+  role,
+  label: ROLE_LABEL[role],
+  games: 0,
+  wins: 0,
+  winRate: null,
+}))
+const EMPTY_STATS = { points: 0, games: 0, wins: 0, winRate: null, byRole: EMPTY_BY_ROLE }
 const PHONE_ERROR = 'Некорректный телефон: укажи номер в формате +375 XX XXX XX XX'
 
 router.get('/me', async (req, res) => {

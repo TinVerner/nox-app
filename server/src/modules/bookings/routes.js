@@ -235,7 +235,7 @@ router.delete('/games/:id/bookings/:bookingId', async (req, res) => {
     data: {
       userId: found.userId,
       notificationType: 'BOOKING',
-      message: `Вас сняли с записи на вечер «${label}». Причина: ${reason}`,
+      message: `Ведущий снял вас с вечера «${label}». Причина: ${reason}`,
       targetPath: '/bookings',
     },
   })
@@ -266,11 +266,12 @@ router.post('/games/:id/bookings/:bookingId/restore', async (req, res) => {
   if (blocked) return res.status(403).json({ error: blocked })
   // Только снимаем запрет: место игрок занимает сам, обычной записью с проверкой мест.
   await prisma.booking.update({ where: { id: bookingId }, data: { cancellationReason: 'возвращён ведущим' } })
+  const label = nightLabel(found.night)
   await prisma.notification.create({
     data: {
       userId: found.userId,
       notificationType: 'BOOKING',
-      message: `Ведущий разрешил вам снова записаться на вечер «${nightLabel(found.night)}»`,
+      message: `Ведущий разрешил вам снова записаться на вечер «${label}»`,
       targetPath: '/games',
     },
   })

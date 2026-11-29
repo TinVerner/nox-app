@@ -29,6 +29,24 @@ export default function AboutScreen({ onSchedule }) {
           <p className="about-mark__line">Клуб спортивной мафии</p>
         </aside>
       </article>
+      <section className="about-offer" aria-labelledby="about-offer-title">
+        <p className="about-offer__eyebrow">У ведущего</p>
+        <h2 id="about-offer-title">Маски, абонементы и сертификаты</h2>
+        <p className="about-offer__lead">
+          У ведущего можно приобрести именную маску, абонементы на несколько игр
+          и подарочные сертификаты. Подробности уточняйте у ведущих.
+        </p>
+        <div className="about-offer__prices">
+          <p>
+            <span className="about-offer__label">Именная маска</span>
+            <span className="about-offer__value">85 BYN</span>
+          </p>
+          <p>
+            <span className="about-offer__label">Подарочные сертификаты</span>
+            <span className="about-offer__value">1 / 2 / 5 / 10 игр · 40 BYN за игру</span>
+          </p>
+        </div>
+      </section>
       <section className="about-block">
         <h2>Контакты</h2>
         <dl className="about-contacts">

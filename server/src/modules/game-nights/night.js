@@ -1,5 +1,6 @@
 import { prisma } from '../../shared/prisma.js'
 import { num } from '../../shared/input.js'
+import { MIN_CONFIRMED } from '../results/calc.js'
 
 export const PUBLIC_NIGHT = new Set(['PUBLISHED', 'OPEN'])
 
@@ -10,6 +11,52 @@ export function minskDate(value) {
   if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(text)) return new Date(text)
   const withSeconds = text.length === 16 ? `${text}:00` : text
   return new Date(`${withSeconds}+03:00`)
+}
+
+function nightTime(value) {
+  if (value == null) return NaN
+  return value instanceof Date ? value.getTime() : new Date(value).getTime()
+}
+
+/** Вечер уже начался (Europe/Minsk wall times stored as UTC instants). */
+export function nightStarted(night, now = Date.now()) {
+  const start = nightTime(night?.startsAt)
+  return !Number.isNaN(start) && start <= now
+}
+
+/**
+ * Расписание окончено: endsAt прошёл, либо endsAt нет, но старт уже был.
+ * Нужен для UI: PUBLISHED в БД — статус публикации, не «ещё идёт».
+ */
+export function nightEnded(night, now = Date.now()) {
+  if (!nightStarted(night, now)) return false
+  if (!night?.endsAt) return true
+  const end = nightTime(night.endsAt)
+  return !Number.isNaN(end) && end <= now
+}
+
+/** null до старта; после — хватает ли подтверждённых для проведения (≥ MIN_CONFIRMED). */
+export function nightHeld(taken, started) {
+  if (!started) return null
+  return (taken || 0) >= MIN_CONFIRMED
+}
+
+/**
+ * Код состояния для карточки расписания (не путать с game_nights.status).
+ * CANCELLED | UPCOMING | LIVE | COMPLETED | NO_GAMES
+ */
+export function nightScheduleState(night, { resultsStatus = null, taken = 0, now = Date.now() } = {}) {
+  if (!night) return 'UPCOMING'
+  if (night.status === 'CANCELLED') return 'CANCELLED'
+  if (night.status === 'DONE') return 'COMPLETED'
+  const started = nightStarted(night, now)
+  const ended = nightEnded(night, now)
+  const hasParties = resultsStatus === 'PUBLISHED' || resultsStatus === 'DRAFT'
+  if (hasParties) return 'COMPLETED'
+  const held = nightHeld(taken, started)
+  if (ended || held === false) return 'NO_GAMES'
+  if (started) return 'LIVE'
+  return 'UPCOMING'
 }
 
 /** null — можно править/отменить; иначе текст ошибки для API */
@@ -108,13 +155,23 @@ export async function promoteWaiting(tx, night) {
     orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
     take: free,
   })
+  const when = night.startsAt
+    ? new Date(night.startsAt).toLocaleString('ru-RU', {
+      timeZone: 'Europe/Minsk',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+    : null
+  const label = when ? `${night.title} (${when})` : (night.title || 'вечер')
   for (const row of waiting) {
     await tx.booking.update({ where: { id: row.id }, data: { status: 'CONFIRMED' } })
     await tx.notification.create({
       data: {
         userId: row.userId,
         notificationType: 'BOOKING',
-        message: `Освободилось место — вы записаны на «${night.title}»`,
+        message: `Место освободилось: вы переведены из листа ожидания и записаны на «${label}»`,
         targetPath: '/bookings',
       },
     })

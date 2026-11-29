@@ -40,7 +40,9 @@ function inMinskWeek(iso, range) {
 
 const STATUS_LABEL = {
   DRAFT: 'Черновик',
+  PLANNED: 'Черновик',
   PUBLISHED: 'Опубликован',
+  OPEN: 'Открыт',
   DONE: 'Завершён',
   CANCELLED: 'Отменён',
 }
@@ -50,15 +52,36 @@ const KIND_LABEL = {
   NOVICE: 'Новички',
 }
 
-function liveMark(game, now = Date.now()) {
-  if (game.status === 'CANCELLED') return { text: 'Отменён', className: 'status-muted' }
+const MIN_PLAYERS = 8
+
+/** Расписание/итог для карточки — не сырой DB status (PUBLISHED ≠ «ещё открыт»). */
+function scheduleStateOf(game, now = Date.now()) {
+  if (game?.scheduleState) return game.scheduleState
+  if (!game || game.status === 'CANCELLED') return 'CANCELLED'
+  if (game.status === 'DONE') return 'COMPLETED'
   const start = new Date(game.startsAt).getTime()
-  const end = game.endsAt ? new Date(game.endsAt).getTime() : null
-  if (end != null && now >= end) return { text: 'игра завершена', className: 'status-muted' }
-  if (end != null && now >= start && now < end) return { text: 'игра идёт', className: 'status-wait' }
+  const end = game.endsAt ? new Date(game.endsAt).getTime() : NaN
+  const started = !Number.isNaN(start) && now >= start
+  // Нет endsAt — после старта считаем вечер прошедшим (старые сиды).
+  const ended = started && (Number.isNaN(end) || now >= end)
+  const hasParties = game.resultsStatus === 'PUBLISHED' || game.resultsStatus === 'DRAFT'
+  if (hasParties) return 'COMPLETED'
+  const held = game.held != null ? game.held : (started ? (game.taken ?? 0) >= MIN_PLAYERS : null)
+  if (ended || held === false) return 'NO_GAMES'
+  if (started) return 'LIVE'
+  return 'UPCOMING'
+}
+
+function liveMark(game, now = Date.now()) {
+  const state = scheduleStateOf(game, now)
+  if (state === 'CANCELLED') return { text: 'Отменён', className: 'status-muted' }
+  if (state === 'COMPLETED') return { text: 'Завершён', className: 'status-muted' }
+  if (state === 'NO_GAMES') return { text: 'Игры не проводились', className: 'status-muted' }
+  if (state === 'LIVE') return { text: 'игра идёт', className: 'status-wait' }
+  const open = game.status === 'PUBLISHED' || game.status === 'OPEN'
   return {
     text: STATUS_LABEL[game.status] || game.status,
-    className: game.status === 'PUBLISHED' ? 'status-ok' : 'status-muted',
+    className: open ? 'status-ok' : 'status-muted',
   }
 }
 
