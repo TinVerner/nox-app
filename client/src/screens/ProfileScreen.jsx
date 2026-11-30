@@ -20,11 +20,18 @@ function formatWinRate(value) {
   return Number.isInteger(n) ? `${n}%` : `${n.toFixed(1)}%`
 }
 
+function formatBonus(value) {
+  if (value == null || value === '' || Number.isNaN(Number(value))) return '0'
+  const n = Number(value)
+  return Number.isInteger(n) ? String(n) : n.toFixed(2)
+}
+
 export default function ProfileScreen({ me, onAccount }) {
   const [phone, setPhone] = useState('')
   const [email, setEmail] = useState(me?.email || '')
   const [nick, setNick] = useState(me?.nick || '')
   const [login, setLogin] = useState(me?.login || me?.email || '')
+  const [bonus, setBonus] = useState(me?.bonus ?? 0)
   const [accountError, setAccountError] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const [accountNote, setAccountNote] = useState('')
@@ -37,6 +44,7 @@ export default function ProfileScreen({ me, onAccount }) {
   const [changing, setChanging] = useState(false)
   const [stats, setStats] = useState(null)
   const showGameStats = me?.role === 'PLAYER'
+  const showBonus = me?.role === 'PLAYER'
 
   useEffect(() => {
     let cancelled = false
@@ -48,6 +56,7 @@ export default function ProfileScreen({ me, onAccount }) {
         setEmail(data.email || '')
         setNick(data.nick || '')
         setLogin(data.login || data.email || '')
+        if (data.bonus != null) setBonus(data.bonus)
       })
       .catch(() => {})
     if (showGameStats) {
@@ -111,6 +120,7 @@ export default function ProfileScreen({ me, onAccount }) {
       setEmail(data.email || '')
       setNick(data.nick || '')
       setLogin(data.login || data.email || '')
+      if (data.bonus != null) setBonus(data.bonus)
       onAccount?.(data)
       setPasswordNote('')
       setAccountNote('Изменения сохранены')
@@ -169,6 +179,19 @@ export default function ProfileScreen({ me, onAccount }) {
           ) : null}
         </div>
       </header>
+
+      {showBonus ? (
+        <div className="profile-stats panel stack">
+          <div className="profile-card__header">
+            <h2 className="profile-card__title">Бонусный баланс</h2>
+            <p className="profile-card__subtitle">Начисляет ведущий</p>
+          </div>
+          <div className="profile-stats__row">
+            <span>Доступно</span>
+            <strong className="profile-stats__accent">{formatBonus(bonus)}</strong>
+          </div>
+        </div>
+      ) : null}
 
       {showGameStats ? (
         <div className="profile-stats panel stack">
