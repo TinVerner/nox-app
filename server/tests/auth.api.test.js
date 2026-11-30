@@ -197,6 +197,7 @@ describe('Auth API — регистрация и вход (§4.1)', () => {
       .set('Cookie', sessionCookieHeader(sid))
     expect(me.status).toBe(200)
     expect(me.body.email).toBe(email)
+    expect(me.body.bonus).toBe(0)
   })
 
   it('7. вход с email в другом регистре и с пробелами вокруг', async () => {
