@@ -51,7 +51,6 @@ function passwordMeetsRules(password) {
   )
 }
 
-// Ошибка API или сети не должна класть в state объект вместо массива: на нём падает .map.
 function loadList(path, set) {
   apiFetch(path)
     .then((r) => (r.ok ? r.json() : null))
@@ -174,7 +173,7 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       })
-      // Если API лежит, nginx отдаёт HTML-страницу 502 — json() упадёт, а ошибку надо показать.
+
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setError(data.error || SERVER_DOWN)
@@ -214,7 +213,7 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, nick }),
       })
-      // Если API лежит, nginx отдаёт HTML-страницу 502 — json() упадёт, а ошибку надо показать.
+
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         setError(data.error || SERVER_DOWN)

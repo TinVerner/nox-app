@@ -105,7 +105,7 @@ export default function PlayedScreen({ focusId = null }) {
         <div>
           <p className="eyebrow">Архив</p>
           <h1>Сыгранные</h1>
-          <p className="lede">Опубликованные результаты вечеров — только чтение.</p>
+          <p className="lede">Опубликованные результаты вечеров.</p>
         </div>
       </div>
       {error ? <p className="error">{error}</p> : null}

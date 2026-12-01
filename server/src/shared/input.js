@@ -9,7 +9,6 @@ export function idParam(value) {
   return Number.isInteger(id) ? id : null
 }
 
-/** Optional phone: empty OK; otherwise exact BY mobile +375 + 9 digits. */
 export function normalizePhone(value) {
   return String(value ?? '').trim().replace(/[\s()-]/g, '')
 }

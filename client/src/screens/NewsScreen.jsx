@@ -24,7 +24,7 @@ function HeartIcon({ active }) {
 
 function AuthLikeModal({ onClose, onLogin }) {
   return (
-    <Modal title="Нужен вход" eyebrow="Лайк" onClose={onClose}>
+    <Modal title="Требуется авторизация" eyebrow="Лайк" onClose={onClose}>
       <p>Чтобы поставить лайк, войдите в аккаунт.</p>
       <div className="modal-actions">
         <button type="button" className="btn-ghost" onClick={onClose}>Отмена</button>
@@ -59,7 +59,7 @@ function CommentsModal({ item, me, onClose, onLogin }) {
     event.preventDefault()
     const body = text.trim()
     if (!body) {
-      setError('Напиши комментарий')
+      setError('Напишите комментарий')
       return
     }
     setError('')

@@ -60,7 +60,6 @@ function asDate(value) {
   return Number.isNaN(parsed.getTime()) ? null : parsed
 }
 
-// Одна плохая строка не должна обрывать импорт на середине.
 function rowError(error) {
   console.error(error)
   if (error?.code === 'P2002') return 'такая запись уже есть'
@@ -98,7 +97,6 @@ export async function buildClubWorkbook() {
     orderBy: { id: 'asc' },
     include: { user: { select: { email: true } } },
   })
-  // Sync ratings from published parties, then export the Prisma rating rows.
   await rebuildRatings()
   const ratings = await prisma.rating.findMany({
     orderBy: [{ points: 'desc' }, { id: 'asc' }],
@@ -211,7 +209,6 @@ export async function importClubWorkbook(buffer, adminId) {
     game_nights: { created: 0, updated: 0, skipped: 0 },
     bookings: { created: 0, updated: 0, skipped: 0 },
     errors: [],
-    // Новым аккаунтам выдаётся случайный пароль; админ передаёт его игроку один раз.
     passwords: [],
   }
 
@@ -235,12 +232,10 @@ export async function importClubWorkbook(buffer, adminId) {
       continue
     }
     const data = { displayName, phone, role, status }
-    // Пустая ячейка не обнуляет баланс существующего игрока.
     if (bonus != null) data.bonusBalance = bonus
     try {
       const existing = await findUserByEmail(email)
       if (existing) {
-        // Как и в /users/:id/role: файл не должен снять с админа роль или заблокировать его.
         if (existing.id === adminId && (role !== existing.role || status !== existing.status)) {
           summary.errors.push(`users ${email}: свою роль и статус через файл не меняем`)
           delete data.role
@@ -302,7 +297,6 @@ export async function importClubWorkbook(buffer, adminId) {
       capacity,
       status,
     }
-    // Пустая ячейка не обнуляет цену существующего вечера; новый получит 0 по умолчанию.
     if (price !== undefined) data.price = price
     try {
       const existing = id ? await prisma.gameNight.findUnique({ where: { id } }) : null

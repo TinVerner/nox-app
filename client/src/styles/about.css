@@ -61,9 +61,7 @@
 .about-offer {
   margin-top: 28px;
   padding: 28px 32px;
-  background:
-    linear-gradient(135deg, rgba(201, 168, 76, 0.08), transparent 48%),
-    #101010;
+  background: #101010;
   border: 1px solid var(--line);
   border-radius: 16px;
 }

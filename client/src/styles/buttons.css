@@ -77,3 +77,13 @@ button.chip[aria-current='page'] {
   border-color: var(--accent);
   color: #111;
 }
+
+.chip-sep {
+  display: inline-block;
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--line);
+  flex: 0 0 auto;
+  align-self: center;
+}

@@ -16,6 +16,24 @@ const WEEKS = [
   { id: 'ALL', label: 'Все' },
 ]
 
+const WHEN = [
+  { id: 'ALL', label: 'Все' },
+  { id: 'PAST', label: 'Прошедшие' },
+  { id: 'UPCOMING', label: 'Предстоящие' },
+]
+
+function nightIsPast(game, now = Date.now()) {
+  const start = new Date(game.startsAt).getTime()
+  const end = game.endsAt ? new Date(game.endsAt).getTime() : NaN
+  if (!Number.isNaN(end)) return end <= now
+  return !Number.isNaN(start) && start <= now
+}
+
+function nightIsUpcoming(game, now = Date.now()) {
+  const start = new Date(game.startsAt).getTime()
+  return !Number.isNaN(start) && start > now
+}
+
 const MINSK_WEEKDAY = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }
 
 function minskWeek(now = new Date()) {
@@ -54,7 +72,6 @@ const KIND_LABEL = {
 
 const MIN_PLAYERS = 8
 
-/** Расписание/итог для карточки — не сырой DB status (PUBLISHED ≠ «ещё открыт»). */
 function scheduleStateOf(game, now = Date.now()) {
   if (game?.scheduleState) return game.scheduleState
   if (!game || game.status === 'CANCELLED') return 'CANCELLED'
@@ -62,7 +79,7 @@ function scheduleStateOf(game, now = Date.now()) {
   const start = new Date(game.startsAt).getTime()
   const end = game.endsAt ? new Date(game.endsAt).getTime() : NaN
   const started = !Number.isNaN(start) && now >= start
-  // Нет endsAt — после старта считаем вечер прошедшим (старые сиды).
+
   const ended = started && (Number.isNaN(end) || now >= end)
   const hasParties = game.resultsStatus === 'PUBLISHED' || game.resultsStatus === 'DRAFT'
   if (hasParties) return 'COMPLETED'
@@ -85,7 +102,6 @@ function liveMark(game, now = Date.now()) {
   }
 }
 
-/** Правка и отмена вечера — только до старта, не для завершённых/отменённых */
 function canManageNight(game, now = Date.now()) {
   if (!game || game.status === 'CANCELLED' || game.status === 'DONE') return false
   const start = new Date(game.startsAt).getTime()
@@ -100,14 +116,12 @@ function canEditNight(game, now = Date.now()) {
   return canManageNight(game, now)
 }
 
-/** Результаты — только после старта; до старта остаются Изменить/Отменить */
 function canOpenResults(game, now = Date.now()) {
   if (!game || game.status === 'CANCELLED') return false
   const start = new Date(game.startsAt).getTime()
   return !Number.isNaN(start) && start <= now
 }
 
-/** Удалить вечер целиком — после старта / для отменённых (каскад + рейтинг) */
 function canDeleteNight(game, now = Date.now()) {
   if (!game) return false
   if (game.status === 'CANCELLED') return true
@@ -182,7 +196,7 @@ function GameModal({ game, onClose, onSave }) {
   const [seats, setSeats] = useState(game?.seats ?? '')
   const [kind, setKind] = useState(game?.kind || 'CLASSIC')
   const [price, setPrice] = useState(game?.price ?? 0)
-  // Записавшиеся уже видели цену — сервер её тоже не даст поменять.
+
   const priceLocked = Boolean(game) && (game.taken ?? 0) > 0
   const [status, setStatus] = useState(game?.status || 'PUBLISHED')
   const [timeError, setTimeError] = useState('')
@@ -251,6 +265,7 @@ const STATUS_BOOKING = {
 export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate, onUpdate, onCancelNight, onDeleteNight, onLogin, onResults, onTaken }) {
   const [kindFilter, setKindFilter] = useState('ALL')
   const [weekFilter, setWeekFilter] = useState('ALL')
+  const [whenFilter, setWhenFilter] = useState('ALL')
   const [pending, setPending] = useState(null)
   const [booking, setBooking] = useState(false)
   const [bookedIds, setBookedIds] = useState([])
@@ -493,10 +508,16 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
   }
 
   const week = minskWeek()
+  const now = Date.now()
   const visible = games.filter((game) => {
-    if ((!me || me.role === 'PLAYER') && new Date(game.startsAt).getTime() <= Date.now()) return false
+    if ((!me || me.role === 'PLAYER') && new Date(game.startsAt).getTime() <= now) return false
     if (kindFilter !== 'ALL' && game.kind !== kindFilter) return false
-    if (weekFilter === 'WEEK' && !inMinskWeek(game.startsAt, week)) return false
+    if (staff) {
+      if (whenFilter === 'PAST' && !nightIsPast(game, now)) return false
+      if (whenFilter === 'UPCOMING' && !nightIsUpcoming(game, now)) return false
+    } else if (weekFilter === 'WEEK' && !inMinskWeek(game.startsAt, week)) {
+      return false
+    }
     return true
   })
 
@@ -513,17 +534,30 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
         )}
       </div>
       <div className="toolbar">
-        {WEEKS.map((item) => (
-          <button
-            key={'week-' + item.id}
-            type="button"
-            className="chip"
-            aria-current={weekFilter === item.id ? 'page' : undefined}
-            onClick={() => setWeekFilter(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
+        {staff
+          ? WHEN.map((item) => (
+            <button
+              key={'when-' + item.id}
+              type="button"
+              className="chip"
+              aria-current={whenFilter === item.id ? 'page' : undefined}
+              onClick={() => setWhenFilter(item.id)}
+            >
+              {item.label}
+            </button>
+          ))
+          : WEEKS.map((item) => (
+            <button
+              key={'week-' + item.id}
+              type="button"
+              className="chip"
+              aria-current={weekFilter === item.id ? 'page' : undefined}
+              onClick={() => setWeekFilter(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        <span className="chip-sep" aria-hidden="true" />
         {FILTERS.map((item) => (
           <button
             key={item.id}
@@ -537,7 +571,11 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
         ))}
       </div>
       {visible.length === 0 && (
-        <p className="muted">{weekFilter === 'WEEK' ? 'На этой неделе вечеров нет' : 'пусто'}</p>
+        <p className="muted">
+          {staff
+            ? (whenFilter === 'PAST' ? 'Прошедших вечеров нет' : whenFilter === 'UPCOMING' ? 'Предстоящих вечеров нет' : 'пусто')
+            : (weekFilter === 'WEEK' ? 'На этой неделе вечеров нет' : 'пусто')}
+        </p>
       )}
       <div className="night-list" key={reloadKey}>
       {visible.map((game) => {
@@ -552,7 +590,6 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
             <div>
               <h2 className="night-card__title">{game.title}</h2>
               <p className="muted">{KIND_LABEL[game.kind] || game.kind} · {game.taken ?? 0} из {game.seats}</p>
-              {/* описание вечера видно в расписании, не только в форме ведущего */}
               {game.description ? <p>{game.description}</p> : null}
             </div>
             <div className="night-card__side">

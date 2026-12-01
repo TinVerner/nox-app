@@ -92,7 +92,6 @@ router.post('/news/:id/reactions', async (req, res) => {
   if (!post) return res.status(404).json({ error: 'новость не найдена' })
   const where = { postId_userId: { postId, userId: me.id } }
   const existing = await prisma.reaction.findUnique({ where })
-  // deleteMany и P2002: двойной клик не должен давать 500 из-за гонки двух запросов.
   if (existing) await prisma.reaction.deleteMany({ where: { id: existing.id } })
   else {
     await prisma.reaction.create({ data: { postId, userId: me.id, reactionType: 'LIKE' } }).catch((error) => {

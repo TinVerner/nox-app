@@ -29,7 +29,6 @@ router.patch('/users/:id/role', async (req, res) => {
   const role = req.body.role
   if (!['PLAYER', 'HOST', 'ADMIN'].includes(role)) return res.status(400).json({ error: 'роль: PLAYER, HOST или ADMIN' })
   const id = idParam(req.params.id)
-  // Иначе единственный админ может лишить клуб админа одним кликом.
   if (id === me.id) return res.status(400).json({ error: 'нельзя менять свою роль' })
   const user = id ? await prisma.user.findUnique({ where: { id } }) : null
   if (!user) return res.status(404).json({ error: 'не найдено' })
@@ -45,7 +44,6 @@ router.patch('/users/:id/bonus', async (req, res) => {
   if (!user) return res.status(404).json({ error: 'не найдено' })
   if (user.role === 'ADMIN') return res.status(404).json({ error: 'не найдено' })
   const bonus = Number(req.body.bonus)
-  // Колонка Decimal(10,2): больше — ошибка БД вместо понятного ответа.
   if (!Number.isFinite(bonus) || Math.abs(bonus) >= 1e8) return res.status(400).json({ error: 'нужен баланс меньше 100 000 000' })
   const updated = await prisma.user.update({ where: { id }, data: { bonusBalance: bonus } })
   res.json(userJson(updated))

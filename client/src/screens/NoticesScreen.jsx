@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api'
 
-// Список notifications. Открытие экрана помечает непрочитанные прочитанными.
 export default function NoticesScreen() {
   const [rows, setRows] = useState(null)
 

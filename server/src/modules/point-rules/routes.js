@@ -4,7 +4,6 @@ import { idParam, num } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
 
 const router = Router()
-// Колонка Decimal(8,2): больше — ошибка БД вместо понятного ответа.
 const POINTS_LIMIT = 1e6
 const pointsOk = (value) => Math.abs(num(value)) < POINTS_LIMIT
 const POINTS_ERROR = 'очки — число по модулю меньше миллиона'

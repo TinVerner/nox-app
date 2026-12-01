@@ -1,8 +1,6 @@
 .hero {
   padding: 72px 40px 36px;
-  background:
-    radial-gradient(ellipse at 18% 0%, rgba(201, 168, 76, 0.16), transparent 42%),
-    linear-gradient(#111, #111);
+  background: var(--bg);
 }
 
 .hero-title {

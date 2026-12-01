@@ -96,7 +96,6 @@ async function confirmedRoster(nightId) {
 }
 
 function isProtectedPlayer(row, confirmedIds) {
-  // Nameless seats (playerName only) stay protected; booked accounts can be edited.
   if (!row.userId) return true
   return !confirmedIds.has(row.userId)
 }
@@ -144,7 +143,6 @@ async function readSheet(night) {
   const roster = await confirmedRoster(night.id)
   const allowed = new Set(roster.map((person) => person.userId))
   const started = nightStarted(night)
-  // До старта запись ещё открыта — не объявляем вечер несостоявшимся по min-8.
   if (!started) {
     return {
       night: nightMeta(night),
@@ -223,7 +221,6 @@ async function prepare(night, body, publish) {
     return { error: 'Вечер не состоялся: подтверждено меньше 8 игроков', status: 400 }
   }
   if (!publish) {
-    // Черновик снял бы опубликованные партии из «Сыгранных», а рейтинг остался бы со старыми очками.
     const published = await prisma.party.count({ where: { gameNightId: night.id, status: { in: [...PUBLISHED] } } })
     if (published) return { error: 'результаты уже опубликованы — сохраните правки публикацией', status: 409 }
   }

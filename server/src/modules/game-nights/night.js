@@ -18,16 +18,11 @@ function nightTime(value) {
   return value instanceof Date ? value.getTime() : new Date(value).getTime()
 }
 
-/** Вечер уже начался (Europe/Minsk wall times stored as UTC instants). */
 export function nightStarted(night, now = Date.now()) {
   const start = nightTime(night?.startsAt)
   return !Number.isNaN(start) && start <= now
 }
 
-/**
- * Расписание окончено: endsAt прошёл, либо endsAt нет, но старт уже был.
- * Нужен для UI: PUBLISHED в БД — статус публикации, не «ещё идёт».
- */
 export function nightEnded(night, now = Date.now()) {
   if (!nightStarted(night, now)) return false
   if (!night?.endsAt) return true
@@ -35,16 +30,11 @@ export function nightEnded(night, now = Date.now()) {
   return !Number.isNaN(end) && end <= now
 }
 
-/** null до старта; после — хватает ли подтверждённых для проведения (≥ MIN_CONFIRMED). */
 export function nightHeld(taken, started) {
   if (!started) return null
   return (taken || 0) >= MIN_CONFIRMED
 }
 
-/**
- * Код состояния для карточки расписания (не путать с game_nights.status).
- * CANCELLED | UPCOMING | LIVE | COMPLETED | NO_GAMES
- */
 export function nightScheduleState(night, { resultsStatus = null, taken = 0, now = Date.now() } = {}) {
   if (!night) return 'UPCOMING'
   if (night.status === 'CANCELLED') return 'CANCELLED'
@@ -59,7 +49,6 @@ export function nightScheduleState(night, { resultsStatus = null, taken = 0, now
   return 'UPCOMING'
 }
 
-/** null — можно править/отменить; иначе текст ошибки для API */
 export function nightManageBlocked(night, now = Date.now()) {
   if (!night) return 'игра не найдена'
   if (night.status === 'CANCELLED') return 'вечер уже отменён'
@@ -69,12 +58,10 @@ export function nightManageBlocked(night, now = Date.now()) {
   return null
 }
 
-/** null — можно отменить; иначе текст ошибки для API */
 export function nightCancelBlocked(night, now = Date.now()) {
   return nightManageBlocked(night, now)
 }
 
-/** null — можно править; иначе текст ошибки для API */
 export function nightEditBlocked(night, now = Date.now()) {
   return nightManageBlocked(night, now)
 }
@@ -101,7 +88,6 @@ export function nightJson(night, taken = 0) {
 
 export const PRICE_ERROR = 'цена — от 0 до 9999.99 BYN'
 
-/** Цена в BYN: пусто → 0 (бесплатно); число 0–9999.99 с сотыми; иначе null. */
 export function parsePrice(value) {
   if (value == null || value === '') return 0
   const text = String(value).trim().replace(',', '.')
@@ -139,13 +125,10 @@ export async function takenCounts(nightIds) {
   return map
 }
 
-// Строка вечера блокируется до конца транзакции: параллельные записи, отмены и правки
-// вечера идут по очереди, поэтому мест не бывает больше, чем capacity.
 export function lockNight(tx, nightId) {
   return tx.$queryRaw`SELECT id FROM game_nights WHERE id = ${nightId} FOR UPDATE`
 }
 
-// Свободные места получают те, кто дольше всех ждёт; каждому приходит уведомление.
 export async function promoteWaiting(tx, night) {
   const confirmed = await tx.booking.count({ where: { gameNightId: night.id, status: 'CONFIRMED' } })
   const free = night.capacity - confirmed

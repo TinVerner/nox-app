@@ -35,7 +35,6 @@ router.get('/excel/export', async (req, res) => {
   }
 })
 
-// Сначала админ, потом файл: иначе гость грузит 5 МБ в память до отказа.
 async function adminOnly(req, res, next) {
   try {
     req.admin = await requireAdmin(req, res)

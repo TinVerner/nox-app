@@ -13,14 +13,14 @@ export function useGamesSocket(screen) {
     let retry
     let closed = false
     let wasOpen = false
-    // nginx рвёт тихий сокет через час, API может перезапуститься — переподключаемся сами.
+
     function connect() {
       try {
         socket = new WebSocket(api.replace(/^http/, 'ws') + '/ws')
       } catch {
         return
       }
-      // После переподключения перечитываем расписание: события за время обрыва потеряны.
+
       socket.onopen = () => {
         if (wasOpen) setGamesReload((n) => n + 1)
         wasOpen = true

@@ -5,7 +5,7 @@
 }
 
 .played-card {
-  background: linear-gradient(135deg, rgba(201, 168, 76, 0.06), transparent 42%), var(--surface);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   overflow: hidden;

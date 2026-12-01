@@ -105,7 +105,6 @@ router.get('/bookings', async (req, res) => {
       place: booking.night?.description || '',
       seats: booking.night?.capacity ?? null,
       taken: taken.get(booking.gameNightId) || 0,
-      // Меньше 8 подтверждённых — вечер не проводится, результатов не будет.
       held: (taken.get(booking.gameNightId) || 0) >= MIN_CONFIRMED,
       points: pointsByNight.has(booking.gameNightId) ? pointsByNight.get(booking.gameNightId) : null,
       past,
@@ -150,7 +149,6 @@ async function nightHasPublishedResults(nightId) {
   return Boolean(party)
 }
 
-/** HOST: roster for a night (confirmed + waiting). */
 router.get('/games/:id/bookings', async (req, res) => {
   const me = await meOrNull(req)
   if (!isHost(me)) return res.status(403).json({ error: 'только ведущий' })
@@ -183,7 +181,6 @@ router.get('/games/:id/bookings', async (req, res) => {
       nick: row.user?.displayName || 'игрок',
       status: row.status,
     })),
-    // Снятые ведущим: их можно вернуть, иначе сами они записаться уже не смогут.
     removed: removed.map((row) => ({
       id: row.id,
       userId: row.userId,
@@ -193,7 +190,6 @@ router.get('/games/:id/bookings', async (req, res) => {
   })
 })
 
-/** HOST: remove a confirmed/waiting player from the night roster. */
 router.delete('/games/:id/bookings/:bookingId', async (req, res) => {
   const me = await meOrNull(req)
   if (!isHost(me)) return res.status(403).json({ error: 'только ведущий' })
@@ -251,7 +247,6 @@ router.delete('/games/:id/bookings/:bookingId', async (req, res) => {
     },
   })
 })
-/** HOST: undo a removal so the player can book this night again. */
 router.post('/games/:id/bookings/:bookingId/restore', async (req, res) => {
   const me = await meOrNull(req)
   if (!isHost(me)) return res.status(403).json({ error: 'только ведущий' })
@@ -264,7 +259,6 @@ router.post('/games/:id/bookings/:bookingId/restore', async (req, res) => {
   if (!found || found.gameNightId !== nightId || !removedByHost) return res.status(404).json({ error: 'не найдено' })
   const blocked = nightManageBlocked(found.night)
   if (blocked) return res.status(403).json({ error: blocked })
-  // Только снимаем запрет: место игрок занимает сам, обычной записью с проверкой мест.
   await prisma.booking.update({ where: { id: bookingId }, data: { cancellationReason: 'возвращён ведущим' } })
   const label = nightLabel(found.night)
   await prisma.notification.create({

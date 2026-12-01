@@ -20,7 +20,6 @@ export default function PlayersScreen({ onOpen }) {
       apiFetch('/api/rating').then((r) => (r.ok ? r.json() : [])),
     ])
       .then(([members, rating]) => {
-        // По id: ники не уникальны, два «Ани» получили бы одну статистику.
         const byId = new Map((rating || []).map((row) => [row.id, row]))
         setRows((members || []).map((member) => ({
           id: member.id,

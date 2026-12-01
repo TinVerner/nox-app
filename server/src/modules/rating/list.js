@@ -25,7 +25,6 @@ function partyFilter(ids) {
   }
 }
 
-/** Aggregate standings from published party rows (global, no seasons). */
 export async function computeRatingRows() {
   const players = await prisma.user.findMany({
     where: { role: 'PLAYER' },
@@ -83,8 +82,6 @@ export async function computeRatingRows() {
   })
 }
 
-/** Persist computed standings into ratings (source for Excel + /api/rating).
- *  Only players with at least one counted game get a row — no zero placeholders. */
 export async function rebuildRatings() {
   const computed = await computeRatingRows()
   const active = computed.filter((row) => row.games > 0)
@@ -169,7 +166,6 @@ export async function ratingList() {
     .sort((a, b) => b.points - a.points || a.nick.localeCompare(b.nick, 'ru'))
 }
 
-/** Stats for one user (PLAYER or anyone with published games). */
 export async function playerGameStats(userId) {
   if (!userId) return null
   const played = await prisma.partyPlayer.findMany({

@@ -1,5 +1,3 @@
-// Время вечеров всегда минское: сервер читает ввод ведущего как +03:00,
-// и у игрока с другим поясом в браузере время не должно сдвигаться.
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
 const DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']
 const WEEKDAY = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }
@@ -20,7 +18,6 @@ export function minskFields(iso) {
   return (type) => parts.find((part) => part.type === type).value
 }
 
-/** «пт 5 дек» и «19:00» или «19:00–23:00», если передан конец. */
 export function nightParts(iso, endsAt) {
   const value = minskFields(iso)
   if (!value) return { label: '', time: '' }
@@ -32,14 +29,12 @@ export function nightParts(iso, endsAt) {
   }
 }
 
-/** Значение для <input type="datetime-local"> в минском времени. */
 export function toMinskInput(iso) {
   const value = minskFields(iso)
   if (!value) return ''
   return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}`
 }
 
-/** «5 дек., 19:00» в минском времени. */
 export function minskDateTime(iso) {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
@@ -52,7 +47,6 @@ export function minskDateTime(iso) {
   })
 }
 
-/** «15 BYN», «15.5 BYN» или «Бесплатно». */
 export function priceText(value) {
   const price = Number(value)
   return Number.isFinite(price) && price > 0 ? `${price} BYN` : 'Бесплатно'

@@ -7,7 +7,6 @@ import { broadcastGames } from '../../realtime/games-ws.js'
 import { lockNight, minskDate, nightCancelBlocked, nightEditBlocked, nightExtras, nightHeld, nightJson, nightScheduleState, nightStarted, parsePrice, PRICE_ERROR, promoteWaiting, PUBLIC_NIGHT, takenCounts } from './night.js'
 
 const router = Router()
-// CANCELLED ставит только /cancel (с уведомлениями), DONE вручную запер бы будущий вечер.
 const HOST_STATUSES = new Set(['PLANNED', 'DRAFT', 'PUBLISHED', 'OPEN'])
 const STATUS_ERROR = 'статус: черновик или опубликован; отмена — кнопкой «Отменить»'
 
@@ -48,7 +47,6 @@ router.get('/games', async (req, res) => {
       const started = nightStarted(night, now)
       json.resultsStatus = results
       json.held = nightHeld(count, started)
-      // scheduleState — расписание/итог, не DB publish status (PUBLISHED ≠ «ещё открыт»).
       json.scheduleState = nightScheduleState(night, { resultsStatus: results, taken: count, now })
     }
     return json
@@ -134,7 +132,6 @@ router.patch('/games/:id', async (req, res) => {
   const outcome = await prisma.$transaction(async (tx) => {
     await lockNight(tx, id)
     if (data.price !== undefined) {
-      // Записавшиеся видели одну цену — после первой брони её не меняем.
       const current = await tx.gameNight.findUnique({ where: { id }, select: { price: true } })
       const booked = await tx.booking.count({ where: { gameNightId: id, status: { in: ['CONFIRMED', 'WAITING'] } } })
       if (booked && num(current.price) !== data.price) return { error: 'цену можно менять, пока никто не записан' }
@@ -191,7 +188,6 @@ router.post('/games/:id/cancel', async (req, res) => {
   res.json(nightJson(updated, taken.get(id) || 0))
 })
 
-/** Hard-delete night + parties/bookings so it leaves schedule, Сыгранные and rating. */
 router.delete('/games/:id', async (req, res) => {
   const me = await meOrNull(req)
   if (!isHost(me)) return res.status(403).json({ error: 'только ведущий' })

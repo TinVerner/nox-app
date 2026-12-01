@@ -27,7 +27,6 @@ router.get('/me', async (req, res) => {
 router.get('/me/stats', async (req, res) => {
   const me = await meOrNull(req)
   if (!me) return res.status(401).json({ error: 'не вошла' })
-  // Player game stats are for PLAYER only (not ADMIN / HOST)
   if (me.role !== 'PLAYER') return res.json(EMPTY_STATS)
   const stats = await playerGameStats(me.id)
   res.json(stats || EMPTY_STATS)

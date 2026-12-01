@@ -6,7 +6,6 @@ export function attachGamesWs(server) {
   sockets = new WebSocketServer({ server, path: '/ws' })
 }
 
-// Плашка на клиенте сама гаснет через несколько секунд, здесь только текст события.
 export function broadcastGames(notice = 'Запись на вечер изменилась') {
   if (!sockets) return
   const payload = JSON.stringify({ type: 'games', notice })

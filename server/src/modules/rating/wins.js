@@ -1,6 +1,5 @@
 import { ROLE_CODES, ROLE_LABEL } from '../results/calc.js'
 
-/** Legacy / alternate role labels → canonical ROLE_CODES */
 const ROLE_ALIAS = {
   CIVILIAN: 'CIVILIAN',
   Мирный: 'CIVILIAN',
@@ -30,10 +29,6 @@ export function roleLabel(role) {
   return ROLE_LABEL[code] || code || '—'
 }
 
-/**
- * Win vs party winning side (CITY/MAFIA) or legacy Победа/Поражение.
- * Returns true/false, or null if outcome cannot be judged.
- */
 export function roleWon(playerRole, gameResult) {
   const role = normalizeRole(playerRole)
   const result = String(gameResult || '').trim()

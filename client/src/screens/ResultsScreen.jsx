@@ -158,7 +158,6 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
   const rows = held ? rosterRows : []
   const published = held && sheet?.persisted && partiesPublished(parties)
   const viewOnly = held && published && !editing
-  // По ответу сервера, а не по локальным партиям: новая несохранённая партия не делает вечер черновиком.
   const serverPublished = held && sheet?.persisted && partiesPublished(sheet?.parties)
 
   function updateParty(index, patch) {
@@ -486,7 +485,6 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
       {held && editing ? (
       <div className="result-actions">
         <button type="button" className="btn-secondary" onClick={addParty}>Ещё партия</button>
-        {/* Черновик снял бы уже опубликованные результаты из рейтинга и «Сыгранных». */}
         {serverPublished ? null : (
           <button type="button" className="btn-ghost" disabled={busy} onClick={() => save('draft')}>Сохранить черновик</button>
         )}

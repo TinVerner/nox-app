@@ -22,8 +22,6 @@ const LEGACY_CLASSIC = {
   'Дон|Поражение': ['DON', 'CITY'],
 }
 
-// Вызывается один раз при старте сервера, не на каждый запрос: иначе правило,
-// которое ведущий удалил или переименовал, тут же создавалось бы заново.
 export async function alignClassicRules() {
   if ((await prisma.pointRule.count()) === 0) {
     await prisma.pointRule.createMany({
@@ -34,7 +32,6 @@ export async function alignClassicRules() {
   const pointsByKey = new Map(CLASSIC_RULES.map(([role, side, points]) => [`${role}|${side}`, points]))
   const existing = await prisma.pointRule.findMany({ where: { format: 'CLASSIC' } })
   const byKey = new Map(existing.map((rule) => [`${rule.playerRole}|${rule.gameResult}`, rule]))
-  // Старые правила (Мирный|Победа …) переводим на коды ролей и сторон.
   for (const rule of existing) {
     const mapped = LEGACY_CLASSIC[`${rule.playerRole}|${rule.gameResult}`]
     if (!mapped) continue

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api'
 
-const PHONE_ERROR = 'Некорректный телефон: укажи номер в формате +375 XX XXX XX XX'
+const PHONE_ERROR = 'Некорректный телефон: укажите номер в формате +375 XX XXX XX XX'
 
-/** Optional phone: empty OK; otherwise exact BY mobile +375 + 9 digits. */
 function normalizePhone(value) {
   return String(value ?? '').trim().replace(/[\s()-]/g, '')
 }
