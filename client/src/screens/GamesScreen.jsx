@@ -75,7 +75,6 @@ const MIN_PLAYERS = 8
 function scheduleStateOf(game, now = Date.now()) {
   if (game?.scheduleState) return game.scheduleState
   if (!game || game.status === 'CANCELLED') return 'CANCELLED'
-  if (game.status === 'DONE') return 'COMPLETED'
   const start = new Date(game.startsAt).getTime()
   const end = game.endsAt ? new Date(game.endsAt).getTime() : NaN
   const started = !Number.isNaN(start) && now >= start
@@ -84,13 +83,13 @@ function scheduleStateOf(game, now = Date.now()) {
   const hasParties = game.resultsStatus === 'PUBLISHED' || game.resultsStatus === 'DRAFT'
   if (hasParties) return 'COMPLETED'
   const held = game.held != null ? game.held : (started ? (game.taken ?? 0) >= MIN_PLAYERS : null)
-  if (ended || held === false) return 'NO_GAMES'
+  if (held === false) return 'NO_GAMES'
+  if (game.status === 'DONE' || ended) return 'COMPLETED'
   if (started) return 'LIVE'
   return 'UPCOMING'
 }
 
-function liveMark(game, now = Date.now()) {
-  const state = scheduleStateOf(game, now)
+function liveMark(game, state) {
   if (state === 'CANCELLED') return { text: 'Отменён', className: 'status-muted' }
   if (state === 'COMPLETED') return { text: 'Завершён', className: 'status-muted' }
   if (state === 'NO_GAMES') return { text: 'Игры не проводились', className: 'status-muted' }
@@ -129,10 +128,9 @@ function canDeleteNight(game, now = Date.now()) {
   return !Number.isNaN(start) && start <= now
 }
 
-function resultsButtonLabel(game) {
-  if (game?.resultsStatus === 'PUBLISHED') return 'Результаты'
-  if (game?.resultsStatus === 'DRAFT') return 'Результаты'
-  return 'Результаты'
+function resultsButtonLabel(game, state) {
+  const saved = game.resultsStatus === 'PUBLISHED' || game.resultsStatus === 'DRAFT'
+  return saved || state === 'NO_GAMES' ? 'Результаты' : 'Записать результаты'
 }
 
 function bookLabel(game) {
@@ -422,7 +420,7 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
   }
 
   async function restoreToRoster(row) {
-    if (rosterBusy || !rosterGame) return
+    if (rosterBusy || !rosterGame || !roster?.canEditRoster) return
     setRosterBusy(true)
     setRosterError('')
     try {
@@ -432,9 +430,18 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
         setRosterError(data.error || 'не вышло')
         return
       }
-      setRoster((current) => (current
-        ? { ...current, removed: (current.removed || []).filter((item) => item.id !== row.id) }
-        : current))
+      const { booking, taken } = data
+      onTaken?.(rosterGame.id, taken)
+      setRoster((current) => {
+        if (!current) return current
+        const bookings = [...current.bookings, booking]
+        bookings.sort((first, second) => first.status.localeCompare(second.status))
+        return {
+          ...current,
+          bookings,
+          removed: current.removed.filter((item) => item.id !== row.id),
+        }
+      })
     } catch {
       setRosterError('не вышло')
     } finally {
@@ -580,7 +587,8 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
       <div className="night-list" key={reloadKey}>
       {visible.map((game) => {
         const when = nightParts(game.startsAt, game.endsAt)
-        const mark = staff ? liveMark(game) : null
+        const state = staff ? scheduleStateOf(game, now) : null
+        const mark = staff ? liveMark(game, state) : null
         return (
           <article key={game.id} className="night-card">
             <div className="night-card__when">
@@ -600,9 +608,9 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
               {staff && canManageNight(game) && (
                 <button type="button" className="btn-ghost btn-s" onClick={() => openRoster(game)}>Участники</button>
               )}
-              {staff && canOpenResults(game) && (
+              {staff && canOpenResults(game, now) && (
                 <button type="button" className="btn-primary btn-s" onClick={() => onResults(game)}>
-                  {resultsButtonLabel(game)}
+                  {resultsButtonLabel(game, state)}
                 </button>
               )}
               {staff && canCancelNight(game) && (
@@ -662,7 +670,7 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
                   Для записи, <a className="comment-login" href="/login" onClick={(event) => { event.preventDefault(); onLogin() }}>войдите</a> в свой аккаунт
                 </p>
               ) : (
-                <p className="error">вы не записались. {bookResult.error}</p>
+                <p className="error">Запись не удалась. {bookResult.error.charAt(0).toUpperCase() + bookResult.error.slice(1).replace(/[.!?]$/, '')}.</p>
               )}
               <div className="modal-actions">
                 <button type="button" className="btn-primary" onClick={closeBooking}>Ок</button>
@@ -779,22 +787,24 @@ export default function GamesScreen({ me, games, reloadKey = 0, onBook, onCreate
                 </div>
               )}
               {roster.removed?.length ? (
-                <div className="stack night-roster">
-                  <p className="muted">Сняты ведущим — после «Вернуть» игрок сможет записаться сам</p>
-                  {roster.removed.map((row) => (
-                    <div key={row.id} className="night-roster__row">
-                      <span>
-                        {row.nick}
-                        {row.reason ? <span className="muted"> · {row.reason}</span> : null}
-                      </span>
-                      {canManageNight(rosterGame) ? (
-                        <button type="button" className="btn-ghost btn-s" disabled={rosterBusy} onClick={() => restoreToRoster(row)}>
-                          Вернуть
-                        </button>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
+                <section className="night-roster-removed" aria-labelledby="night-roster-removed-title">
+                  <h3 id="night-roster-removed-title">Снятые игроки</h3>
+                  <div className="stack night-roster">
+                    {roster.removed.map((row) => (
+                      <div key={row.id} className="night-roster__row">
+                        <span>
+                          {row.nick}
+                          {row.reason ? <span className="muted"> · {row.reason}</span> : null}
+                        </span>
+                        {roster.canEditRoster ? (
+                          <button type="button" className="btn-ghost btn-s" disabled={rosterBusy} onClick={() => restoreToRoster(row)}>
+                            Вернуть
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </section>
               ) : null}
             </>
           )}

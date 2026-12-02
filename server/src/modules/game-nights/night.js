@@ -38,13 +38,12 @@ export function nightHeld(taken, started) {
 export function nightScheduleState(night, { resultsStatus = null, taken = 0, now = Date.now() } = {}) {
   if (!night) return 'UPCOMING'
   if (night.status === 'CANCELLED') return 'CANCELLED'
-  if (night.status === 'DONE') return 'COMPLETED'
   const started = nightStarted(night, now)
-  const ended = nightEnded(night, now)
   const hasParties = resultsStatus === 'PUBLISHED' || resultsStatus === 'DRAFT'
   if (hasParties) return 'COMPLETED'
   const held = nightHeld(taken, started)
-  if (ended || held === false) return 'NO_GAMES'
+  if (held === false) return 'NO_GAMES'
+  if (night.status === 'DONE' || nightEnded(night, now)) return 'COMPLETED'
   if (started) return 'LIVE'
   return 'UPCOMING'
 }
@@ -86,7 +85,7 @@ export function nightJson(night, taken = 0) {
   }
 }
 
-export const PRICE_ERROR = 'цена — от 0 до 9999.99 BYN'
+export const PRICE_ERROR = 'цена - от 0 до 9999.99 BYN'
 
 export function parsePrice(value) {
   if (value == null || value === '') return 0

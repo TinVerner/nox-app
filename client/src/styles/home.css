@@ -23,3 +23,8 @@
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
 
 .screen-block { padding: 12px 40px 72px; }
+
+@media (max-width: 980px) {
+  .hero { padding: 40px var(--mobile-gutter) 24px; }
+  .screen-block { padding: 12px var(--mobile-gutter) 40px; }
+}

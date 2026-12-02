@@ -13,6 +13,8 @@ export default function PlayersScreen({ onOpen }) {
   const [selected, setSelected] = useState(null)
   const [bonus, setBonus] = useState('')
   const [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   function load() {
     Promise.all([
@@ -38,25 +40,41 @@ export default function PlayersScreen({ onOpen }) {
 
   function openBonus(row) {
     setError('')
+    setSaved(false)
     setBonus(String(row.bonus ?? 0))
     setSelected(row)
   }
 
   async function saveBonus() {
-    if (!selected) return
-    const res = await apiFetch('/api/users/' + selected.id + '/bonus', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bonus: Number(bonus) }),
-    })
-    const updated = await res.json().catch(() => ({}))
-    if (!res.ok) return setError(updated.error || 'не вышло')
-    setRows((list) => (list || []).map((row) => (
-      row.id === selected.id ? { ...row, bonus: updated.bonus } : row
-    )))
-    setSelected((current) => (current ? { ...current, bonus: updated.bonus } : current))
-    setBonus(String(updated.bonus ?? 0))
+    if (!selected || saving) return
+    setSaved(false)
     setError('')
+    setSaving(true)
+    try {
+      const res = await apiFetch('/api/users/' + selected.id + '/bonus', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bonus: Number(bonus) }),
+      })
+      const updated = await res.json().catch(() => ({}))
+      if (!res.ok || updated.bonus == null) {
+        setError(updated.error || 'Не удалось сохранить баланс')
+        return
+      }
+      setRows((list) => (list || []).map((row) => (
+        row.id === selected.id ? { ...row, bonus: updated.bonus } : row
+      )))
+      setBonus(String(updated.bonus))
+      setSaved(true)
+    } catch {
+      setError('Не удалось сохранить баланс')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function closeBonus() {
+    if (!saving) setSelected(null)
   }
 
   return (
@@ -84,17 +102,22 @@ export default function PlayersScreen({ onOpen }) {
         </div>
       )}
       {selected && (
-        <Modal title={selected.nick} eyebrow="Бонусы" onClose={() => { setError(''); setSelected(null) }}>
+        <Modal title={selected.nick} eyebrow="Бонусы" onClose={closeBonus}>
           <div className="user-card">
             <div className="user-rank">
               <label htmlFor="player-bonus">Баланс бонусов</label>
-              <input id="player-bonus" type="number" step="0.01" value={bonus} onChange={(event) => setBonus(event.target.value)} />
-              <button type="button" className="btn-secondary btn-s" onClick={saveBonus}>Сохранить баланс</button>
+              <input id="player-bonus" type="number" step="0.01" value={bonus} disabled={saving} onChange={(event) => {
+                setBonus(event.target.value)
+                setSaved(false)
+                setError('')
+              }} />
+              <button type="button" className="btn-secondary btn-s" disabled={saving || !bonus.trim()} onClick={saveBonus}>Сохранить баланс</button>
             </div>
             {error ? <p className="error">{error}</p> : null}
+            {saved && <p className="bonus-saved" role="status">Бонусный баланс сохранён</p>}
           </div>
           <div className="modal-actions">
-            <button type="button" className="btn-ghost" onClick={() => { setError(''); setSelected(null) }}>Закрыть</button>
+            <button type="button" className="btn-ghost" onClick={closeBonus} disabled={saving}>Закрыть</button>
           </div>
         </Modal>
       )}

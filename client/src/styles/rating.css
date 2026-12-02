@@ -41,6 +41,15 @@
   color: var(--text);
 }
 
+.rating-roles--list {
+  display: block;
+  padding-left: 18px;
+  margin-bottom: 0;
+}
+
+.rating-roles--list li + li { margin-top: 4px; }
+.podium-card, .rating-nick { overflow-wrap: anywhere; }
+
 .rating-rows { display: flex; flex-direction: column; }
 
 .rating-row {
@@ -68,6 +77,6 @@
 
 @media (max-width: 900px) {
   .podium { grid-template-columns: 1fr; }
-  .rating-row { grid-template-columns: 36px minmax(0, 1fr); }
-  .rating-meta { justify-content: flex-start; }
+  .rating-row { grid-template-columns: 28px minmax(0, 1fr); gap: 6px 12px; }
+  .rating-meta { grid-column: 2; justify-content: flex-start; }
 }

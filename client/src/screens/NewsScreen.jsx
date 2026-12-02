@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../api'
 import Modal from '../components/Modal'
+import { minskDateTime } from '../time'
+
+function PublishedTime({ createdAt }) {
+  const label = createdAt && minskDateTime(createdAt)
+  return label ? <time className="news-time" dateTime={createdAt}>{label}</time> : null
+}
 
 function HeartIcon({ active }) {
   return (
@@ -96,7 +102,13 @@ function CommentsModal({ item, me, onClose, onLogin }) {
         <div className="comment-list">
           {rows.map((row) => (
             <div className="comment" key={row.id}>
-              <p>{row.nick}: {row.body}</p>
+              <div className="comment__content">
+                <div className="news-meta">
+                  <strong>{row.nick}</strong>
+                  <PublishedTime createdAt={row.createdAt} />
+                </div>
+                <p>{row.body}</p>
+              </div>
               {me && (isAdmin || row.userId === me.id) ? (
                 <button type="button" className="btn-ghost btn-s" onClick={() => remove(row.id)}>Удалить</button>
               ) : null}
@@ -121,13 +133,90 @@ function CommentsModal({ item, me, onClose, onLogin }) {
   )
 }
 
-export default function NewsScreen({ me, news, onDeleted, onLogin }) {
+function CreateNewsModal({ onClose, onCreated, loading }) {
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event) {
+    event.preventDefault()
+    if (busy || loading || !title.trim() || !body.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      const response = await apiFetch('/api/news', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, body }),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok || !data?.id) {
+        setError(data?.error || 'Не удалось опубликовать новость')
+        return
+      }
+      onCreated(data)
+    } catch {
+      setError('Не удалось опубликовать новость')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Создать новость" onClose={() => { if (!busy) onClose() }}>
+      <form className="stack" onSubmit={submit}>
+        <label>
+          Заголовок
+          <input required maxLength={250} value={title} onChange={(event) => setTitle(event.target.value)} />
+        </label>
+        <label>
+          Текст новости
+          <textarea required rows={5} value={body} onChange={(event) => setBody(event.target.value)} />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="modal-actions">
+          <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Отмена</button>
+          <button type="submit" className="btn-primary" disabled={busy || loading || !title.trim() || !body.trim()}>
+            {busy ? 'Публикуем…' : 'Опубликовать'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+export default function NewsScreen({ me, onLogin }) {
+  const [news, setNews] = useState(null)
   const [likes, setLikes] = useState({})
   const [openId, setOpenId] = useState(null)
   const [authLike, setAuthLike] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [error, setError] = useState('')
-  const open = news.find((item) => item.id === openId) || null
+  const open = news?.find((item) => item.id === openId)
   const isAdmin = me?.role === 'ADMIN'
+  const isHost = me?.role === 'HOST'
+
+  useEffect(() => {
+    const controller = new AbortController()
+    apiFetch('/api/news', { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error('Не удалось загрузить новости')
+        return response.json()
+      })
+      .then((items) => {
+        if (!controller.signal.aborted) setNews(items)
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return
+        setNews([])
+        setError('Не удалось загрузить новости')
+      })
+    return () => controller.abort()
+  }, [])
 
   async function react(item) {
     if (!me) {
@@ -140,16 +229,26 @@ export default function NewsScreen({ me, news, onDeleted, onLogin }) {
     setLikes((prev) => ({ ...prev, [item.id]: data }))
   }
 
-  async function removePost(item) {
-    setError('')
-    const response = await apiFetch('/api/news/' + item.id, { method: 'DELETE' })
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}))
-      setError(data.error || 'не вышло')
-      return
+  async function removePost() {
+    if (!deleteTarget || deleting) return
+    const item = deleteTarget
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const response = await apiFetch('/api/news/' + item.id, { method: 'DELETE' })
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
+        setDeleteError(data.error || 'Не удалось удалить новость')
+        return
+      }
+      if (openId === item.id) setOpenId(null)
+      setNews((items) => items.filter((post) => post.id !== item.id))
+      setDeleteTarget(null)
+    } catch {
+      setDeleteError('Не удалось удалить новость')
+    } finally {
+      setDeleting(false)
     }
-    if (openId === item.id) setOpenId(null)
-    onDeleted?.(item.id)
   }
 
   return (
@@ -159,16 +258,22 @@ export default function NewsScreen({ me, news, onDeleted, onLogin }) {
           <p className="eyebrow">Новости</p>
           <h1>Лента клуба</h1>
         </div>
+        {isHost && (
+          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>Создать новость</button>
+        )}
       </div>
       {error ? <p className="error">{error}</p> : null}
-      {news.length === 0 && <p className="muted">пусто</p>}
-      {news.map((item) => {
+      {news?.length === 0 && !error && <p className="muted">Пока нет новостей</p>}
+      {news?.map((item) => {
         const liked = likes[item.id]?.liked ?? item.liked
         const count = likes[item.id]?.likes ?? item.likes ?? 0
         return (
           <article key={item.id} className="panel news-card">
-            <h2>{item.title}</h2>
-            <p>{item.body}</p>
+            <header className="news-meta">
+              <h2>{item.title}</h2>
+              <PublishedTime createdAt={item.createdAt} />
+            </header>
+            <p className="news-card__body">{item.body}</p>
             <div className="news-actions">
               <button
                 type="button"
@@ -183,8 +288,11 @@ export default function NewsScreen({ me, news, onDeleted, onLogin }) {
               <button type="button" className="btn-ghost btn-s" onClick={() => setOpenId(item.id)}>
                 Комментарии
               </button>
-              {isAdmin ? (
-                <button type="button" className="btn-ghost btn-s" onClick={() => removePost(item)}>
+              {isAdmin || (isHost && item.authorId === me.id) ? (
+                <button type="button" className="btn-ghost btn-s" onClick={() => {
+                  setDeleteError('')
+                  setDeleteTarget(item)
+                }}>
                   Удалить
                 </button>
               ) : null}
@@ -192,6 +300,27 @@ export default function NewsScreen({ me, news, onDeleted, onLogin }) {
           </article>
         )
       })}
+      {deleteTarget && (
+        <Modal title="Удалить новость?" onClose={() => { if (!deleting) setDeleteTarget(null) }}>
+          <p>Вы точно хотите удалить новость «{deleteTarget.title}»?</p>
+          {deleteError && <p className="error" role="alert">{deleteError}</p>}
+          <div className="modal-actions">
+            <button type="button" className="btn-ghost" disabled={deleting} onClick={() => setDeleteTarget(null)}>Отмена</button>
+            <button type="button" className="btn-danger" disabled={deleting} onClick={removePost}>Удалить</button>
+          </div>
+        </Modal>
+      )}
+      {creating && isHost && (
+        <CreateNewsModal
+          loading={news === null}
+          onClose={() => setCreating(false)}
+          onCreated={(item) => {
+            setNews((items) => [item, ...items])
+            setError('')
+            setCreating(false)
+          }}
+        />
+      )}
       {open && <CommentsModal item={open} me={me} onClose={() => setOpenId(null)} onLogin={onLogin} />}
       {authLike && <AuthLikeModal onClose={() => setAuthLike(false)} onLogin={onLogin} />}
     </section>

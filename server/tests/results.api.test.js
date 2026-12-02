@@ -133,6 +133,13 @@ describe('Results & Rating API — внесение результатов и р
     expect(ok.body.held).toBe(true)
     expect(ok.body.confirmedCount).toBe(8)
     expect(ok.body.parties.length).toBeGreaterThanOrEqual(1)
+
+    const schedule = await request(app).get('/api/games').set('Cookie', host.cookie)
+    expect(schedule.status).toBe(200)
+    expect(schedule.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: night7.id, taken: 7, held: false, scheduleState: 'NO_GAMES', resultsStatus: null }),
+      expect.objectContaining({ id: night8.id, taken: 8, held: true, scheduleState: 'COMPLETED', resultsStatus: null }),
+    ]))
   })
 
   it('4. черновик сохраняется и перечитывается', async () => {
@@ -151,6 +158,12 @@ describe('Results & Rating API — внесение результатов и р
     expect(reload.body.parties[0].winningSide).toBe('MAFIA')
     expect(reload.body.parties[0].players[1].extraPoints).toBe(0.5)
     expect(reload.body.parties[0].status).toBe('DRAFT')
+    const schedule = await request(app).get('/api/games').set('Cookie', host.cookie)
+    expect(schedule.body).toContainEqual(expect.objectContaining({
+      id: night.id,
+      scheduleState: 'COMPLETED',
+      resultsStatus: 'DRAFT',
+    }))
   })
 
   it('5. черновик не меняет рейтинг и личную статистику', async () => {

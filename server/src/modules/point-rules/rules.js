@@ -1,6 +1,6 @@
 import { prisma } from '../../shared/prisma.js'
 
-const CLASSIC_RULES = [
+export const CLASSIC_RULES = [
   ['CIVILIAN', 'CITY', 1],
   ['CIVILIAN', 'MAFIA', 0],
   ['SHERIFF', 'CITY', 1.25],

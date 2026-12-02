@@ -1,0 +1,6 @@
+.bonus-saved {
+  padding: 8px 12px;
+  border: 1px solid var(--ok);
+  border-radius: 10px;
+  background: var(--elevated);
+}

@@ -38,5 +38,7 @@
 }
 
 @media (max-width: 900px) {
-  .auth { grid-template-columns: 1fr; }
+  .auth { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .auth-brand, .auth-panel { padding: 24px var(--mobile-gutter); }
+  .auth-brand { gap: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
 }

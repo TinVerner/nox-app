@@ -1,3 +1,5 @@
+import NavMenu from './NavMenu'
+
 const MENUS = {
   player: {
     label: 'ИГРОК',
@@ -43,12 +45,17 @@ export default function SideNav({ role, screen, setScreen, logout }) {
   const menu = MENUS[role] || MENUS.player
 
   return (
-    <aside className="side-nav">
-      <div>
-        <p className="brand">NOX</p>
-        <p className="shell-label">{menu.label}</p>
-      </div>
-      <nav>
+    <NavMenu
+      as="aside"
+      className="side-nav"
+      brand={(
+        <div>
+          <p className="brand">NOX</p>
+          <p className="shell-label">{menu.label}</p>
+        </div>
+      )}
+    >
+      <nav aria-label="Навигация кабинета">
         {menu.items.map((item) => (
           <button
             key={item.screen}
@@ -63,6 +70,6 @@ export default function SideNav({ role, screen, setScreen, logout }) {
       <div className="side-nav__foot">
         <button className="nav-link" onClick={logout}>Выйти</button>
       </div>
-    </aside>
+    </NavMenu>
   )
 }

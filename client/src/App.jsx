@@ -72,7 +72,6 @@ function App() {
   const [error, setError] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
   const authLock = useRef(false)
-  const [news, setNews] = useState([])
   const [games, setGames] = useState([])
   const [rating, setRating] = useState([])
   const { gamesReload, notice, setNotice } = useGamesSocket(screen)
@@ -141,11 +140,6 @@ function App() {
     else if (me) openScreen('games')
     else openScreen('home')
   }, [screen, me])
-
-  useEffect(() => {
-    if (screen !== 'news') return
-    loadList('/api/news', setNews)
-  }, [screen])
 
   useEffect(() => {
     if (screen !== 'games') return
@@ -340,12 +334,7 @@ function App() {
         )}
         {screen === 'rating' && <RatingScreen rating={rating} />}
         {screen === 'news' && (
-          <NewsScreen
-            me={me}
-            news={news}
-            onDeleted={(id) => setNews((prev) => prev.filter((item) => item.id !== id))}
-            onLogin={() => go('login')}
-          />
+          <NewsScreen me={me} onLogin={() => go('login')} />
         )}
         {screen === 'users' && shell === 'admin' && <UsersScreen />}
         {screen === 'members' && shell === 'host' && (

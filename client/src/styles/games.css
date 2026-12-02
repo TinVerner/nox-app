@@ -5,6 +5,7 @@
   grid-template-columns: 132px minmax(0, 1fr) auto;
   gap: 16px 20px;
   align-items: center;
+  overflow-wrap: anywhere;
   padding: 16px 18px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -67,6 +68,15 @@
   overflow: auto;
 }
 
+.night-roster-removed {
+  margin-top: 20px;
+}
+
+.night-roster-removed h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
 .night-roster__row {
   display: flex;
   align-items: center;
@@ -77,6 +87,14 @@
 }
 
 @media (max-width: 900px) {
-  .night-card { grid-template-columns: 1fr; }
+  .night-card { grid-template-columns: minmax(0, 1fr); }
   .night-card__side { justify-content: space-between; }
+}
+
+@media (max-width: 600px) {
+  .night-card { gap: 10px; padding: 14px; }
+  .night-card__tools input,
+  .night-card__tools select { width: 100%; }
+  .night-roster__row > span { min-width: 0; overflow-wrap: anywhere; }
+  .night-roster__row > button { flex-shrink: 0; }
 }

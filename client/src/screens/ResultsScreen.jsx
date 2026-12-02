@@ -101,6 +101,7 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [partiesOpen, setPartiesOpen] = useState(false)
+  const [selectedParty, setSelectedParty] = useState(0)
 
   const [loading, setLoading] = useState(false)
 
@@ -114,6 +115,7 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
     let cancelled = false
     setEditing(false)
     setPartiesOpen(false)
+    setSelectedParty(0)
     setError('')
     setNote('')
     setSheet(null)
@@ -159,6 +161,8 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
   const published = held && sheet?.persisted && partiesPublished(parties)
   const viewOnly = held && published && !editing
   const serverPublished = held && sheet?.persisted && partiesPublished(sheet?.parties)
+  const partyIndex = Math.min(selectedParty, parties.length - 1)
+  const editorParties = partyIndex < 0 ? [] : [{ party: parties[partyIndex], index: partyIndex }]
 
   function updateParty(index, patch) {
     setParties((list) => list.map((party, partyIndex) => (partyIndex === index ? { ...party, ...patch } : party)))
@@ -176,6 +180,7 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
 
   function addParty() {
     if (!rows.length) return
+    setSelectedParty(parties.length)
     setParties((list) => [...list, {
       id: null,
       partyNumber: list.length + 1,
@@ -233,6 +238,15 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
       const player = party.players.find((item) => personKey(item) === key)
       return sum + cellScore(player).total
     }, 0))
+  }
+
+  function cancelChanges() {
+    if (busy || !sheet) return
+    applySheet(sheet, setSheet, setParties)
+    setSelectedParty(0)
+    setError('')
+    setNote('')
+    setEditing(!serverPublished)
   }
 
   async function save(mode) {
@@ -390,12 +404,27 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
         </div>
       ) : null}
       {held && editing ? (
+      <>
+      <div className="result-actions">
+        {editorParties.length > 0 && (
+          <div className="result-party-picker">
+            <label htmlFor="result-party">Партия</label>
+            <select id="result-party" value={partyIndex} onChange={(event) => setSelectedParty(Number(event.target.value))}>
+              {parties.map((party, index) => (
+                <option key={party.id || `new-${index}`} value={index}>Партия {index + 1}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        <button type="button" className="btn-secondary" disabled={busy} onClick={addParty}>Ещё партия</button>
+      </div>
+      {editorParties.length > 0 && (
       <div className="result-table-wrap">
         <table className="result-table">
           <thead>
             <tr>
               <th />
-              {parties.map((party, index) => (
+              {editorParties.map(({ party, index }) => (
                 <th key={party.id || `side-${index}`}>
                   <label className="result-side">
                     Сторона победы
@@ -410,7 +439,7 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
             </tr>
             <tr>
               <th>Игрок</th>
-              {parties.map((party, index) => (
+              {editorParties.map(({ party, index }) => (
                 <th key={party.id || `party-${index}`}>
                   <span className="result-party-name">Партия {index + 1}</span>
                   <button type="button" className="btn-ghost btn-s" disabled={busy} onClick={() => removeParty(index)}>Удалить партию</button>
@@ -425,7 +454,7 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
                 <th scope="row" className="result-nick">
                   {row.label}
                 </th>
-                {parties.map((party, partyIndex) => {
+                {editorParties.map(({ party, index: partyIndex }) => {
                   const player = party.players.find((item) => personKey(item) === row.key)
                   const score = cellScore(player)
                   const roleValue = !player
@@ -481,17 +510,16 @@ export default function ResultsScreen({ gameId, onBack, onPublished }) {
           </tbody>
         </table>
       </div>
+      )}
+      </>
       ) : null}
       {held && editing ? (
       <div className="result-actions">
-        <button type="button" className="btn-secondary" onClick={addParty}>Ещё партия</button>
         {serverPublished ? null : (
           <button type="button" className="btn-ghost" disabled={busy} onClick={() => save('draft')}>Сохранить черновик</button>
         )}
         <button type="button" className="btn-primary" disabled={busy} onClick={() => save('publish')}>Опубликовать результаты</button>
-        {published ? (
-          <button type="button" className="btn-ghost" disabled={busy} onClick={() => setEditing(false)}>Отмена правки</button>
-        ) : null}
+        <button type="button" className="btn-ghost" disabled={busy} onClick={cancelChanges}>Отменить изменения</button>
       </div>
       ) : null}
       {error ? <p className="error">{error}</p> : null}

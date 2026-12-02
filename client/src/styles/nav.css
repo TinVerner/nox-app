@@ -252,15 +252,80 @@ button.nav-link[aria-current='page'] {
   gap: 2px;
 }
 
-@media (max-width: 900px) {
-  .top-nav { grid-template-columns: 1fr; display: flex; flex-wrap: wrap; }
+.nav-menu { display: contents; }
+.nav-toggle { display: none; }
+
+@media (max-width: 980px) {
   .app-shell--side { flex-direction: column; }
+  .app-shell--side .app-main { min-height: 0; padding: 16px var(--mobile-gutter) 24px; }
+  .app-shell--guest .screen { padding: 24px var(--mobile-gutter) 48px; }
+  .site-foot { padding-inline: var(--mobile-gutter); }
+  .app-shell--side .app-main > .site-foot { padding-top: 24px; }
+
+  .top-nav,
   .side-nav {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 16px;
     width: 100%;
+    padding: 12px var(--mobile-gutter);
+  }
+
+  .side-nav {
     flex-basis: auto;
     height: auto;
     min-height: 0;
     max-height: none;
     position: static;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
+
+  .nav-toggle {
+    display: grid;
+    place-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--accent);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .nav-toggle span,
+  .nav-toggle span::before,
+  .nav-toggle span::after {
+    display: block;
+    width: 20px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+
+  .nav-toggle span { position: relative; }
+  .nav-toggle span::before,
+  .nav-toggle span::after { content: ''; position: absolute; inset: 0; }
+  .nav-toggle span::before { transform: translateY(-6px); }
+  .nav-toggle span::after { transform: translateY(6px); }
+  .nav-toggle[aria-expanded='true'] span { background: transparent; }
+  .nav-toggle[aria-expanded='true'] span::before { transform: rotate(45deg); }
+  .nav-toggle[aria-expanded='true'] span::after { transform: rotate(-45deg); }
+
+  .nav-menu {
+    display: none;
+    grid-column: 1 / -1;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .nav-menu[data-open='true'] { display: grid; }
+  .top-nav__links { flex-direction: column; align-items: stretch; gap: 2px; }
+  .top-nav__auth { justify-self: stretch; flex-wrap: wrap; gap: 8px; }
+  .nav-menu button { min-height: 44px; }
+  .side-nav__foot { border-top: 1px solid var(--line); padding-top: 8px; }
+  .app-main__bar { margin-bottom: 16px; }
 }

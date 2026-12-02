@@ -82,13 +82,6 @@
   line-height: 1.2;
 }
 
-.profile-card__subtitle {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.35;
-}
-
 .profile-card__fields {
   display: flex;
   flex-direction: column;
@@ -131,4 +124,11 @@
   .profile-card {
     min-height: 0;
   }
+}
+
+@media (max-width: 600px) {
+  .profile-card { padding: 16px; }
+  .profile-card__footer { flex-wrap: wrap; }
+  .profile-card__footer .btn-primary,
+  .profile-card__footer .btn-ghost { width: 100%; min-width: 0; }
 }

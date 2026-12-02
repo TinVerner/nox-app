@@ -1,5 +1,15 @@
-.news-card { margin-bottom: 12px; }
-.news-card h2 { margin: 0 0 8px; font-size: 24px; }
+.news-card { margin-bottom: 12px; overflow-wrap: anywhere; }
+.news-card h2 { margin: 0; font-size: 24px; }
+.news-card > .news-meta { margin-bottom: 8px; }
+.news-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.news-time { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.news-card__body { white-space: pre-wrap; }
 .news-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 
 .news-heart {
@@ -38,6 +48,8 @@
   color: var(--muted);
 }
 .comment p { margin: 0; }
+.comment__content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.comment > button { flex-shrink: 0; }
 .comment-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .comment-login {
   color: var(--accent);

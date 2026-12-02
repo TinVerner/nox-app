@@ -1,3 +1,5 @@
+import NavMenu from './NavMenu'
+
 const LINKS = [
   { screen: 'home', label: 'Главная' },
   { screen: 'games', label: 'Расписание' },
@@ -8,12 +10,17 @@ const LINKS = [
 
 export default function TopNav({ screen, setScreen }) {
   return (
-    <header className="top-nav">
-      <div className="brand-lockup">
-        <button className="brand" onClick={() => setScreen('home')}>NOX</button>
-        <p className="brand-sub">клуб</p>
-      </div>
-      <nav className="top-nav__links">
+    <NavMenu
+      as="header"
+      className="top-nav"
+      brand={(
+        <div className="brand-lockup">
+          <button className="brand" onClick={() => setScreen('home')}>NOX</button>
+          <p className="brand-sub">клуб</p>
+        </div>
+      )}
+    >
+      <nav className="top-nav__links" aria-label="Основная навигация">
         {LINKS.map((item) => (
           <button
             key={item.screen}
@@ -29,6 +36,6 @@ export default function TopNav({ screen, setScreen }) {
         <button className="nav-link" aria-current={screen === 'login' ? 'page' : undefined} onClick={() => setScreen('login')}>Войти</button>
         <button className="btn-primary btn-s" aria-current={screen === 'register' ? 'page' : undefined} onClick={() => setScreen('register')}>Регистрация</button>
       </div>
-    </header>
+    </NavMenu>
   )
 }

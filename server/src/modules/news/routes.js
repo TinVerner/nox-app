@@ -5,6 +5,18 @@ import { meOrNull } from '../auth/session.js'
 
 const router = Router()
 
+function newsJson(post, liked = false) {
+  return {
+    id: post.id,
+    authorId: post.authorId,
+    title: post.title,
+    body: post.content,
+    createdAt: post.createdAt,
+    likes: post._count?.reactions ?? 0,
+    liked,
+  }
+}
+
 router.get('/news', async (req, res) => {
   const items = await prisma.newsPost.findMany({
     where: { status: 'PUBLISHED' },
@@ -17,25 +29,39 @@ router.get('/news', async (req, res) => {
       select: { postId: true },
     })).map((row) => row.postId))
     : new Set()
-  res.json(items.map((item) => ({
-    id: item.id,
-    title: item.title,
-    body: item.content,
-    createdAt: item.createdAt,
-    likes: item._count.reactions,
-    liked: mine.has(item.id),
-  })))
+  res.json(items.map((item) => newsJson(item, mine.has(item.id))))
+})
+
+router.post('/news', async (req, res) => {
+  const me = await meOrNull(req)
+  if (!me) return res.status(401).json({ error: 'сначала войди' })
+  if (me.role !== 'HOST') return res.status(403).json({ error: 'публиковать новости может ведущий' })
+
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim() : ''
+  const content = typeof req.body?.body === 'string' ? req.body.body.trim() : ''
+  if (!title || !content) return res.status(400).json({ error: 'Укажите заголовок и текст новости' })
+  if (title.length > 250) return res.status(400).json({ error: 'Заголовок должен быть не длиннее 250 символов' })
+
+  const post = await prisma.newsPost.create({
+    data: { authorId: me.id, title, content },
+  })
+  res.status(201).json(newsJson(post))
 })
 
 router.delete('/news/:id', async (req, res) => {
   const me = await meOrNull(req)
-  if (!me || me.role !== 'ADMIN') return res.status(403).json({ error: 'только админ' })
+  if (me?.role !== 'HOST' && me?.role !== 'ADMIN') return res.status(403).json({ error: 'нет прав на удаление новостей' })
   const postId = idParam(req.params.id)
   if (!postId) return res.status(404).json({ error: 'новость не найдена' })
-  const post = await prisma.newsPost.findUnique({ where: { id: postId } })
-  if (!post) return res.status(404).json({ error: 'новость не найдена' })
-  await prisma.newsPost.delete({ where: { id: post.id } })
-  res.json({ ok: true })
+  const removed = await prisma.newsPost.deleteMany({
+    where: me.role === 'HOST' ? { id: postId, authorId: me.id } : { id: postId },
+  })
+  if (removed.count) return res.json({ ok: true })
+
+  if (me.role === 'HOST' && await prisma.newsPost.findUnique({ where: { id: postId }, select: { id: true } })) {
+    return res.status(403).json({ error: 'Ведущий может удалять только свои новости' })
+  }
+  res.status(404).json({ error: 'новость не найдена' })
 })
 
 router.get('/news/:id/comments', async (req, res) => {

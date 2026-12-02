@@ -6,18 +6,20 @@ function formatWinRate(value) {
   return Number.isInteger(n) ? `${n}%` : `${n.toFixed(1)}%`
 }
 
-function RoleWinLine({ byRole }) {
+function RoleWinLine({ byRole, asList = false }) {
   const played = (byRole || []).filter((row) => row.games > 0)
   if (!played.length) return <span className="muted">нет партий с ролями</span>
+  const List = asList ? 'ul' : 'span'
+  const Item = asList ? 'li' : 'span'
   return (
-    <span className="rating-roles">
+    <List className={asList ? 'rating-roles rating-roles--list' : 'rating-roles'}>
       {played.map((row) => (
-        <span key={row.role} className="rating-role-chip">
+        <Item key={row.role} className="rating-role-chip">
           {row.label} {formatWinRate(row.winRate)}
           <span className="muted"> ({row.wins}/{row.games})</span>
-        </span>
+        </Item>
       ))}
-    </span>
+    </List>
   )
 }
 
@@ -51,7 +53,7 @@ export default function RatingScreen({ rating }) {
                 <button type="button" className="btn-ghost btn-s" onClick={() => toggle(row.id)}>
                   {expanded[row.id] ? 'Скрыть роли' : 'По ролям'}
                 </button>
-                {expanded[row.id] ? <RoleWinLine byRole={row.byRole} /> : null}
+                {expanded[row.id] ? <RoleWinLine byRole={row.byRole} asList /> : null}
               </article>
             ))}
           </div>

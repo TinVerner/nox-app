@@ -18,6 +18,16 @@ function bookingClosed(night, now = Date.now()) {
   return Boolean(night.registrationDeadlineAt && night.registrationDeadlineAt.getTime() < now)
 }
 
+async function bookingPlacement(tx, night) {
+  const gameNightId = night.id
+  const confirmed = await tx.booking.count({ where: { gameNightId, status: 'CONFIRMED' } })
+  if (confirmed < night.capacity) return { status: 'CONFIRMED', taken: confirmed + 1 }
+
+  const waiting = await tx.booking.count({ where: { gameNightId, status: 'WAITING' } })
+  if (waiting >= WAITLIST_SIZE) return { httpStatus: 409, error: 'лист ожидания полон' }
+  return { status: 'WAITING', taken: confirmed }
+}
+
 router.post('/games/:id/book', async (req, res) => {
   const me = await meOrNull(req)
   if (!me) return res.status(401).json({ error: 'сначала войди' })
@@ -34,15 +44,11 @@ router.post('/games/:id/book', async (req, res) => {
     })
     if (existing && existing.status !== 'CANCELLED') return { httpStatus: 409, error: 'уже записана' }
     if (existing?.cancellationReason?.startsWith(HOST_REMOVED)) {
-      return { httpStatus: 403, error: 'ведущий снял вас с этого вечера' }
+      return { httpStatus: 403, error: 'Ведущий снял вас с этого вечера' }
     }
-    const confirmed = await tx.booking.count({ where: { gameNightId: id, status: 'CONFIRMED' } })
-    let status = 'CONFIRMED'
-    if (confirmed >= night.capacity) {
-      const waiting = await tx.booking.count({ where: { gameNightId: id, status: 'WAITING' } })
-      if (waiting >= WAITLIST_SIZE) return { httpStatus: 409, error: 'лист ожидания полон' }
-      status = 'WAITING'
-    }
+    const placement = await bookingPlacement(tx, night)
+    if (placement.error) return placement
+    const { status } = placement
     const booking = existing
       ? await tx.booking.update({
         where: { id: existing.id },
@@ -141,8 +147,17 @@ router.delete('/bookings/:id', async (req, res) => {
   await notifyHost(night, bookingMessage('cancel', me.displayName, night))
 })
 
-async function nightHasPublishedResults(nightId) {
-  const party = await prisma.party.findFirst({
+function rosterBooking(row) {
+  return {
+    id: row.id,
+    userId: row.userId,
+    nick: row.user?.displayName || 'игрок',
+    status: row.status,
+  }
+}
+
+async function nightHasPublishedResults(nightId, db = prisma) {
+  const party = await db.party.findFirst({
     where: { gameNightId: nightId, status: { in: ['PUBLISHED', 'DONE'] } },
     select: { id: true },
   })
@@ -175,12 +190,7 @@ router.get('/games/:id/bookings', async (req, res) => {
     seats: night.capacity,
     resultsPublished,
     canEditRoster,
-    bookings: bookings.map((row) => ({
-      id: row.id,
-      userId: row.userId,
-      nick: row.user?.displayName || 'игрок',
-      status: row.status,
-    })),
+    bookings: bookings.map(rosterBooking),
     removed: removed.map((row) => ({
       id: row.id,
       userId: row.userId,
@@ -252,24 +262,49 @@ router.post('/games/:id/bookings/:bookingId/restore', async (req, res) => {
   if (!isHost(me)) return res.status(403).json({ error: 'только ведущий' })
   const nightId = idParam(req.params.id)
   const bookingId = idParam(req.params.bookingId)
-  const found = nightId && bookingId
-    ? await prisma.booking.findUnique({ where: { id: bookingId }, include: { night: true } })
-    : null
-  const removedByHost = found?.status === 'CANCELLED' && found.cancellationReason?.startsWith(HOST_REMOVED)
-  if (!found || found.gameNightId !== nightId || !removedByHost) return res.status(404).json({ error: 'не найдено' })
-  const blocked = nightManageBlocked(found.night)
-  if (blocked) return res.status(403).json({ error: blocked })
-  await prisma.booking.update({ where: { id: bookingId }, data: { cancellationReason: 'возвращён ведущим' } })
-  const label = nightLabel(found.night)
-  await prisma.notification.create({
-    data: {
-      userId: found.userId,
-      notificationType: 'BOOKING',
-      message: `Ведущий разрешил вам снова записаться на вечер «${label}»`,
-      targetPath: '/games',
-    },
+  if (!nightId || !bookingId) return res.status(404).json({ error: 'не найдено' })
+
+  const outcome = await prisma.$transaction(async (tx) => {
+    await lockNight(tx, nightId)
+    const booking = await tx.booking.findUnique({
+      where: { id: bookingId },
+      include: { night: true, user: { select: { displayName: true } } },
+    })
+    const removedByHost = booking?.status === 'CANCELLED' && booking.cancellationReason?.startsWith(HOST_REMOVED)
+    if (!booking || booking.gameNightId !== nightId || !removedByHost) {
+      return { httpStatus: 404, error: 'не найдено' }
+    }
+
+    const blocked = nightManageBlocked(booking.night)
+    if (blocked) return { httpStatus: 403, error: blocked }
+    if (await nightHasPublishedResults(nightId, tx)) {
+      return { httpStatus: 403, error: 'нельзя возвращать после публикации результатов' }
+    }
+
+    const placement = await bookingPlacement(tx, booking.night)
+    if (placement.error) return placement
+    const { status, taken } = placement
+    await tx.booking.update({
+      where: { id: booking.id },
+      data: { status, cancelledAt: null, cancellationReason: null },
+    })
+
+    const label = nightLabel(booking.night)
+    await tx.notification.create({
+      data: {
+        userId: booking.userId,
+        notificationType: 'BOOKING',
+        message: status === 'WAITING'
+          ? `Ведущий вернул вас в лист ожидания на вечер «${label}». Повторно записываться не нужно.`
+          : `Ведущий восстановил вашу запись на вечер «${label}». Ваше место подтверждено.`,
+        targetPath: '/bookings',
+      },
+    })
+    return { booking: rosterBooking({ ...booking, status }), taken }
   })
-  res.json({ ok: true })
+
+  if (outcome.error) return res.status(outcome.httpStatus).json({ error: outcome.error })
+  res.json({ ok: true, ...outcome })
 })
 
 export default router

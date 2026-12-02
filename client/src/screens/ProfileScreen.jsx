@@ -204,7 +204,6 @@ export default function ProfileScreen({ me, onAccount }) {
         <div className="profile-stats panel stack">
           <div className="profile-card__header">
             <h2 className="profile-card__title">Бонусный баланс</h2>
-            <p className="profile-card__subtitle">Начисляет ведущий</p>
           </div>
           <div className="profile-stats__row">
             <span>Доступно</span>
@@ -231,7 +230,7 @@ export default function ProfileScreen({ me, onAccount }) {
                 <strong>{stats.points}</strong>
               </div>
               <div className="profile-stats__row">
-                <span>Win%</span>
+                <span>Победа, %</span>
                 <strong className="profile-stats__accent">
                   {stats.games === 0 ? 'нет сыгранных партий' : formatWinRate(stats.winRate)}
                 </strong>
@@ -266,7 +265,6 @@ export default function ProfileScreen({ me, onAccount }) {
         <form className="profile-card" onSubmit={saveAccount}>
           <div className="profile-card__header">
             <h2 className="profile-card__title">Аккаунт</h2>
-            <p className="profile-card__subtitle">Контактные данные и имя в клубе</p>
           </div>
           <div className="profile-card__fields">
             <label>
@@ -305,7 +303,6 @@ export default function ProfileScreen({ me, onAccount }) {
         <form className="profile-card" onSubmit={savePassword}>
           <div className="profile-card__header">
             <h2 className="profile-card__title">Смена пароля</h2>
-            <p className="profile-card__subtitle">Подтвердите изменение текущим паролем</p>
           </div>
           <div className="profile-card__fields">
             <label>

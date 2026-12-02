@@ -1,6 +1,20 @@
 import { useRef, useState } from 'react'
 import { apiFetch } from '../api'
 
+const TABLE_LABELS = {
+  users: 'Пользователи',
+  game_nights: 'Вечера',
+  bookings: 'Записи',
+  parties: 'Партии',
+  party_players: 'Результаты игроков',
+  point_rules: 'Правила начисления',
+  rating: 'Рейтинг',
+  news_posts: 'Новости',
+  comments: 'Комментарии',
+  reactions: 'Реакции',
+  notifications: 'Уведомления',
+}
+
 export default function ExcelScreen() {
   const inputRef = useRef(null)
   const [busy, setBusy] = useState(false)
@@ -63,7 +77,7 @@ export default function ExcelScreen() {
       <p className="eyebrow">Управление клубом</p>
       <h1>Excel</h1>
       <p className="lede">
-        Выгрузка пользователей, игровых вечеров, записей и рейтинга; загрузка — пользователей, вечеров и записей. Рейтинг всегда пересчитывается из опубликованных партий. Импорт обновляет и добавляет строки, существующие данные не стирает.
+        Файл содержит данные клуба и связи между ними. Загрузите его в новую базу для восстановления. Для новых аккаунтов будут выданы временные пароли.
       </p>
       <div className="panel stack">
         <button type="button" className="btn-primary" disabled={busy} onClick={downloadExport}>
@@ -90,15 +104,12 @@ export default function ExcelScreen() {
         <div className="stack form-follow">
           <article className="panel">
             <h2>Результат импорта</h2>
-            <p className="muted">
-              Пользователи: +{result.users?.created || 0} / ≈{result.users?.updated || 0} / −{result.users?.skipped || 0}
-            </p>
-            <p className="muted">
-              Вечера: +{result.game_nights?.created || 0} / ≈{result.game_nights?.updated || 0} / −{result.game_nights?.skipped || 0}
-            </p>
-            <p className="muted">
-              Записи: +{result.bookings?.created || 0} / ≈{result.bookings?.updated || 0} / −{result.bookings?.skipped || 0}
-            </p>
+            {Object.entries(result.tables || { users: result.users, game_nights: result.game_nights, bookings: result.bookings })
+              .map(([name, counts]) => (
+                <p key={name} className="muted">
+                  {TABLE_LABELS[name] || name} · добавлено {counts?.created || 0} · обновлено {counts?.updated || 0} · пропущено {counts?.skipped || 0}
+                </p>
+              ))}
             {(result.passwords || []).length > 0 ? (
               <>
                 <p className="muted">Пароли новых аккаунтов — показываются один раз, передайте их игрокам:</p>

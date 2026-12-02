@@ -3,7 +3,8 @@ import ExcelJS from 'exceljs'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../../shared/prisma.js'
 import { findUserByEmail, normalizeEmail } from '../auth/session.js'
-import { rebuildRatings } from '../rating/list.js'
+import { restoreSnapshot, SNAPSHOT_SHEET, SnapshotError } from './snapshot.js'
+export { buildClubWorkbook } from './snapshot.js'
 import { parsePrice } from '../game-nights/night.js'
 
 const ROLES = new Set(['PLAYER', 'HOST', 'ADMIN'])
@@ -83,126 +84,17 @@ function sheetData(workbook, name) {
   return { headers, rows }
 }
 
-export async function buildClubWorkbook() {
-  const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'NOX'
-  workbook.created = new Date()
-
-  const users = await prisma.user.findMany({ orderBy: { id: 'asc' } })
-  const nights = await prisma.gameNight.findMany({
-    orderBy: { id: 'asc' },
-    include: { host: { select: { email: true } } },
-  })
-  const bookings = await prisma.booking.findMany({
-    orderBy: { id: 'asc' },
-    include: { user: { select: { email: true } } },
-  })
-  await rebuildRatings()
-  const ratings = await prisma.rating.findMany({
-    orderBy: [{ points: 'desc' }, { id: 'asc' }],
-    include: { user: { select: { email: true, displayName: true } } },
-  })
-
-  const usersSheet = workbook.addWorksheet('users')
-  usersSheet.columns = [
-    { header: 'id', key: 'id', width: 8 },
-    { header: 'email', key: 'email', width: 28 },
-    { header: 'displayName', key: 'displayName', width: 20 },
-    { header: 'phone', key: 'phone', width: 16 },
-    { header: 'role', key: 'role', width: 10 },
-    { header: 'status', key: 'status', width: 10 },
-    { header: 'bonusBalance', key: 'bonusBalance', width: 14 },
-  ]
-  for (const user of users) {
-    usersSheet.addRow({
-      id: user.id,
-      email: user.email,
-      displayName: user.displayName,
-      phone: user.phone || '',
-      role: user.role,
-      status: user.status,
-      bonusBalance: Number(user.bonusBalance),
-    })
-  }
-
-  const nightsSheet = workbook.addWorksheet('game_nights')
-  nightsSheet.columns = [
-    { header: 'id', key: 'id', width: 8 },
-    { header: 'hostEmail', key: 'hostEmail', width: 28 },
-    { header: 'format', key: 'format', width: 16 },
-    { header: 'title', key: 'title', width: 28 },
-    { header: 'description', key: 'description', width: 28 },
-    { header: 'startsAt', key: 'startsAt', width: 24 },
-    { header: 'endsAt', key: 'endsAt', width: 24 },
-    { header: 'registrationDeadlineAt', key: 'registrationDeadlineAt', width: 24 },
-    { header: 'capacity', key: 'capacity', width: 10 },
-    { header: 'price', key: 'price', width: 10 },
-    { header: 'status', key: 'status', width: 12 },
-  ]
-  for (const night of nights) {
-    nightsSheet.addRow({
-      id: night.id,
-      hostEmail: night.host.email,
-      format: night.format,
-      title: night.title,
-      description: night.description || '',
-      startsAt: night.startsAt.toISOString(),
-      endsAt: night.endsAt ? night.endsAt.toISOString() : '',
-      registrationDeadlineAt: night.registrationDeadlineAt
-        ? night.registrationDeadlineAt.toISOString()
-        : '',
-      capacity: night.capacity,
-      price: Number(night.price),
-      status: night.status,
-    })
-  }
-
-  const bookingsSheet = workbook.addWorksheet('bookings')
-  bookingsSheet.columns = [
-    { header: 'id', key: 'id', width: 8 },
-    { header: 'gameNightId', key: 'gameNightId', width: 12 },
-    { header: 'userEmail', key: 'userEmail', width: 28 },
-    { header: 'status', key: 'status', width: 12 },
-    { header: 'cancellationReason', key: 'cancellationReason', width: 28 },
-    { header: 'cancelledAt', key: 'cancelledAt', width: 24 },
-    { header: 'overCapacityOverride', key: 'overCapacityOverride', width: 18 },
-  ]
-  for (const booking of bookings) {
-    bookingsSheet.addRow({
-      id: booking.id,
-      gameNightId: booking.gameNightId,
-      userEmail: booking.user.email,
-      status: booking.status,
-      cancellationReason: booking.cancellationReason || '',
-      cancelledAt: booking.cancelledAt ? booking.cancelledAt.toISOString() : '',
-      overCapacityOverride: booking.overCapacityOverride,
-    })
-  }
-
-  const ratingSheet = workbook.addWorksheet('rating')
-  ratingSheet.columns = [
-    { header: 'userEmail', key: 'userEmail', width: 28 },
-    { header: 'displayName', key: 'displayName', width: 20 },
-    { header: 'points', key: 'points', width: 12 },
-    { header: 'games', key: 'games', width: 10 },
-    { header: 'wins', key: 'wins', width: 10 },
-  ]
-  for (const row of ratings) {
-    ratingSheet.addRow({
-      userEmail: row.user.email,
-      displayName: row.user.displayName,
-      points: Number(row.points),
-      games: row.games,
-      wins: row.wins,
-    })
-  }
-
-  return workbook.xlsx.writeBuffer()
-}
-
 export async function importClubWorkbook(buffer, adminId) {
   const workbook = new ExcelJS.Workbook()
-  await workbook.xlsx.load(buffer)
+  try {
+    await workbook.xlsx.load(buffer)
+  } catch {
+    throw new SnapshotError('Не удалось прочитать файл .xlsx.')
+  }
+  if (workbook.getWorksheet(SNAPSHOT_SHEET)) return restoreSnapshot(workbook, adminId)
+  if (adminId == null || workbook.getWorksheet('party_players')) {
+    throw new SnapshotError('В файле отсутствует лист версии снимка NOX.')
+  }
 
   const summary = {
     users: { created: 0, updated: 0, skipped: 0 },
@@ -263,6 +155,7 @@ export async function importClubWorkbook(buffer, adminId) {
     ]),
   )
 
+  const nightIds = new Map()
   const nightsSheet = sheetData(workbook, 'game_nights')
   for (const row of nightsSheet.rows) {
     const title = asText(cell(row, nightsSheet.headers, 'title'))
@@ -302,9 +195,11 @@ export async function importClubWorkbook(buffer, adminId) {
       const existing = id ? await prisma.gameNight.findUnique({ where: { id } }) : null
       if (existing) {
         await prisma.gameNight.update({ where: { id: existing.id }, data })
+        nightIds.set(id, existing.id)
         summary.game_nights.updated += 1
       } else {
-        await prisma.gameNight.create({ data })
+        const created = await prisma.gameNight.create({ data })
+        if (id) nightIds.set(id, created.id)
         summary.game_nights.created += 1
       }
     } catch (error) {
@@ -315,7 +210,8 @@ export async function importClubWorkbook(buffer, adminId) {
 
   const bookingsSheet = sheetData(workbook, 'bookings')
   for (const row of bookingsSheet.rows) {
-    const gameNightId = asInt(cell(row, bookingsSheet.headers, 'gameNightId'))
+    const sourceNightId = asInt(cell(row, bookingsSheet.headers, 'gameNightId'))
+    const gameNightId = nightIds.get(sourceNightId) ?? sourceNightId
     const userEmail = asText(cell(row, bookingsSheet.headers, 'userEmail')).toLowerCase()
     const statusRaw = asText(cell(row, bookingsSheet.headers, 'status')).toUpperCase() || 'CONFIRMED'
     const status = BOOKING_STATUSES.has(statusRaw) ? statusRaw : null

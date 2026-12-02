@@ -32,6 +32,7 @@
   --ok: #3f8f62;
   --warn: #c4843a;
   --danger: #a33b45;
+  --mobile-gutter: clamp(14px, 4vw, 28px);
   --sans: 'Instrument Sans', system-ui, 'Segoe UI', sans-serif;
   --heading: 'Cinzel', Georgia, serif;
   --condensed: 'Barlow Condensed', 'Arial Narrow', sans-serif;
@@ -137,3 +138,10 @@ p { margin: 0 0 8px; }
 .status-ok { color: var(--ok); }
 .status-wait { color: var(--warn); }
 .status-muted { color: var(--muted); }
+
+@media (max-width: 600px) {
+  .page-title, h1 { font-size: clamp(25px, 7vw, 32px); }
+  .screen { overflow-wrap: anywhere; }
+  .page-head { flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .panel { padding: 14px; }
+}
