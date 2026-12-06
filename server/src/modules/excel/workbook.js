@@ -5,6 +5,7 @@ import { prisma } from '../../shared/prisma.js'
 import { findUserByEmail, normalizeEmail } from '../auth/session.js'
 import { restoreSnapshot, SNAPSHOT_SHEET, SnapshotError } from './snapshot.js'
 export { buildClubWorkbook } from './snapshot.js'
+import { MIN_CONFIRMED } from '../results/calc.js'
 import { parsePrice } from '../game-nights/night.js'
 
 const ROLES = new Set(['PLAYER', 'HOST', 'ADMIN'])
@@ -168,7 +169,7 @@ export async function importClubWorkbook(buffer, adminId) {
     const id = asInt(cell(row, nightsSheet.headers, 'id'))
     const priceRaw = cell(row, nightsSheet.headers, 'price')
     const price = priceRaw === '' ? undefined : parsePrice(priceRaw)
-    if (!title || !format || !hostEmail || !startsAt || capacity == null || capacity < 1 || !status || price === null) {
+    if (!title || !format || !hostEmail || !startsAt || capacity == null || capacity < MIN_CONFIRMED || !status || price === null) {
       summary.errors.push(`game_nights ${title || id || '?'}: неполные данные`)
       summary.game_nights.skipped += 1
       continue

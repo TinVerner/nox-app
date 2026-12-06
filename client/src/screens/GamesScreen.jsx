@@ -234,7 +234,7 @@ function GameModal({ game, onClose, onSave }) {
         <label htmlFor="night-deadline">Дедлайн записи</label>
         <input id="night-deadline" type="datetime-local" min={earliest} value={deadline} onChange={(event) => { setTimeError(''); setDeadline(event.target.value) }} />
         {timeError ? <p className="error">{timeError}</p> : null}
-        <input type="number" min="1" value={seats} onChange={(event) => setSeats(event.target.value)} placeholder="мест" required />
+        <input type="number" min="8" step="1" value={seats} onChange={(event) => setSeats(event.target.value)} placeholder="мест (минимум 8)" required />
         <label htmlFor="night-price">Цена, BYN (0 — бесплатно)</label>
         <input id="night-price" type="number" min="0" max="9999.99" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} disabled={priceLocked} />
         {priceLocked ? <p className="muted">на вечер уже записались — цену не изменить</p> : null}

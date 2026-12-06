@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { prisma } from '../../shared/prisma.js'
 import { idParam, num } from '../../shared/input.js'
 import { isHost, meOrNull } from '../auth/session.js'
+import { MIN_CONFIRMED } from '../results/calc.js'
 import { rebuildRatings } from '../rating/list.js'
 import { broadcastGames } from '../../realtime/games-ws.js'
 import { lockNight, minskDate, nightCancelBlocked, nightEditBlocked, nightExtras, nightHeld, nightJson, nightScheduleState, nightStarted, parsePrice, PRICE_ERROR, promoteWaiting, PUBLIC_NIGHT, takenCounts } from './night.js'
@@ -61,8 +62,11 @@ router.post('/games', async (req, res) => {
   const endsAt = minskDate(req.body.endsAt)
   const description = String(req.body.description ?? req.body.place ?? '').trim()
   const capacity = Number(req.body.capacity ?? req.body.seats)
-  if (!title || !startsAt || Number.isNaN(startsAt.getTime()) || !endsAt || Number.isNaN(endsAt.getTime()) || !Number.isInteger(capacity) || capacity < 1) {
+  if (!title || !startsAt || Number.isNaN(startsAt.getTime()) || !endsAt || Number.isNaN(endsAt.getTime())) {
     return res.status(400).json({ error: 'нужны название, начало, конец и число мест' })
+  }
+  if (!Number.isInteger(capacity) || capacity < MIN_CONFIRMED) {
+    return res.status(400).json({ error: `вместимость — целое число от ${MIN_CONFIRMED} игроков` })
   }
   if (endsAt.getTime() <= startsAt.getTime()) {
     return res.status(400).json({ error: 'конец должен быть позже начала' })
@@ -113,8 +117,8 @@ router.patch('/games/:id', async (req, res) => {
   }
   if (req.body.seats !== undefined || req.body.capacity !== undefined) {
     data.capacity = Number(req.body.capacity ?? req.body.seats)
-    if (!Number.isInteger(data.capacity) || data.capacity < 1) {
-      return res.status(400).json({ error: 'число мест — целое от 1' })
+    if (!Number.isInteger(data.capacity) || data.capacity < MIN_CONFIRMED) {
+      return res.status(400).json({ error: `вместимость — целое число от ${MIN_CONFIRMED} игроков` })
     }
   }
   if (req.body.kind !== undefined || req.body.format !== undefined) {
